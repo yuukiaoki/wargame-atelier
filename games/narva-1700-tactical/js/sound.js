@@ -1,5 +1,8 @@
 // ナルヴァ 1700 — 効果音エンジン
-// Web Audio API で全ての音を手続き的に合成する（音声ファイル等の外部素材は一切なし）。
+// 効果音は Web Audio API で手続き的に合成する（音声ファイルは使わない）。
+// 例外は号令のみ：スウェーデン語・男性の声で事前生成した小さな音声
+// ファイル（audio/order-*.mp3）を再生する。端末の音声合成に依存しない
+// ため、どの端末でも同じ男性の声で鳴る。
 // 方針:
 // - AudioContext は最初のユーザー操作（pointerdown／開始ボタン）で生成・resume する。
 // - 音が出なくてもゲームが止まらないよう、全処理を try/catch で防御する。
@@ -65,6 +68,9 @@
       } catch (e) { /* 失敗しても続行 */ }
       ensureStorm();
       applyStorm();
+      // 号令の音声ファイルを先読みし、初回の隊形変更でも遅れなく鳴らす
+      orderEl("column");
+      orderEl("line");
     } catch (e) { /* 音響の失敗は無視する */ }
   }
   // 音を鳴らせる状態か（オン、かつ AudioContext が作れるか）
@@ -493,36 +499,51 @@
     } catch (e) {}
   }
 
-  // ---------- 号令（音声合成） ----------
-  // 隊形変更時のスウェーデン語号令を、ブラウザ標準の音声合成
-  // （speechSynthesis）で読み上げる。Web Audio の合成音とは別系統で、
-  // 外部ファイルは使わない。文言は史実の号令そのものではなく、現代
-  // スウェーデン語による分かりやすい表現である。声質は端末の音声環境
-  // （sv-SE 音声の有無など）で変わる。
-  var ORDER_TEXT = { column: "Formera kolonn!", line: "Formera linje!" };
+  // ---------- 号令（音声ファイル再生） ----------
+  // 隊形変更時のスウェーデン語号令は、スウェーデン語・男性の声で事前
+  // 生成した音声ファイル（TTS 生成）を再生する。以前は端末の音声合成
+  // （speechSynthesis）で読み上げていたが、iPhone のスウェーデン語音声が
+  // 女性の声しかなく「号令らしくない」との指摘を受け、男性の声の録音
+  // ファイル方式に変えた。端末環境に依存せず、常に同じ男性の声で鳴る。
+  // 文言は史実の号令そのものではなく、現代スウェーデン語による
+  // 分かりやすい表現である。再生に失敗した場合は無音でフォールバック
+  // し、ゲーム動作には影響しない。
+  // 第7版：金切り声寄りの4サンプル（A〜D）からユーザーが選定した C
+  // （ピッチシフトなし・最も高いネイティブテイク＋プレゼンス EQ 強調、
+  // 基本周波数中央値 縦隊216Hz／横隊267Hz）を組み込み済み。
+  var ORDER_SRC = { column: "audio/order-column.mp3?v=20261129-tac7", line: "audio/order-line.mp3?v=20261129-tac7" };
+  var orderAudio = {}; // form -> HTMLAudioElement（遅延生成して使い回す）
+  function orderEl(form) {
+    if (Object.prototype.hasOwnProperty.call(orderAudio, form)) return orderAudio[form];
+    var a = null;
+    try {
+      if (typeof Audio !== "undefined" && ORDER_SRC[form]) {
+        a = new Audio(ORDER_SRC[form]);
+        a.preload = "auto";
+      }
+    } catch (e) { a = null; }
+    orderAudio[form] = a;
+    return a;
+  }
+  function stopOrder() {
+    for (var k in orderAudio) {
+      try {
+        var a = orderAudio[k];
+        if (a) { a.pause(); a.currentTime = 0; }
+      } catch (e) { /* 停止の失敗は無視する */ }
+    }
+  }
   function order(form) {
     try {
-      if (!on) return; // サウンド OFF なら読み上げない
-      var text = ORDER_TEXT[form];
-      if (!text) return;
-      if (typeof speechSynthesis === "undefined" ||
-          typeof SpeechSynthesisUtterance === "undefined") return; // 無音で失敗する
-      speechSynthesis.cancel(); // 連打時は前の読み上げを止めて最新だけ読む
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = "sv-SE";
-      u.rate = 0.95;
-      u.pitch = 0.9;
-      // sv-SE（スウェーデン語）の音声があれば優先する。無ければ lang 指定の
-      // まま端末の既定音声で読み上げる（フォールバック）。
-      try {
-        var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
-        for (var i = 0; i < voices.length; i++) {
-          var vl = (voices[i].lang || "").replace(/_/g, "-").toLowerCase();
-          if (vl === "sv-se" || vl.indexOf("sv-") === 0 || vl === "sv") { u.voice = voices[i]; break; }
-        }
-      } catch (e) { /* 音声リストが取れなくても読み上げは続行する */ }
-      speechSynthesis.speak(u);
-    } catch (e) { /* 音声合成の失敗は無視する（ゲーム動作に影響させない） */ }
+      if (!on) return; // サウンド OFF なら鳴らさない
+      if (!ORDER_SRC[form]) return;
+      stopOrder(); // 連打時は前の号令を止めて最新だけ鳴らす
+      var a = orderEl(form);
+      if (!a) return; // Audio が使えない環境では無音で失敗する
+      try { a.currentTime = 0; } catch (e) {}
+      var p = a.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    } catch (e) { /* 再生の失敗は無視する（ゲーム動作に影響させない） */ }
   }
 
   // ---------- オン／オフ ----------
@@ -533,10 +554,8 @@
       if (master && ctx) master.gain.setTargetAtTime(on ? MASTER_VOL : 0, ctx.currentTime, 0.03);
     } catch (e) {}
     if (!on) {
-      // OFF にしたら読み上げ中の号令も止める
-      try {
-        if (typeof speechSynthesis !== "undefined" && speechSynthesis) speechSynthesis.cancel();
-      } catch (e) {}
+      // OFF にしたら再生中の号令も止める
+      stopOrder();
     }
   }
   function toggle() {
