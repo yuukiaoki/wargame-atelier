@@ -1,0 +1,2169 @@
+// ナルヴァ 1700・戦術級 — 中隊級ヘックスウォーゲームエンジン
+// ルール概要:
+// - 1ヘックス = 1中隊、1ヘックス = 50m。盤面 24×34、20ターン。
+// - 地図は90度回転表示: 画面の上 = 史実の東（ナロヴァ川）。スウェーデン軍は
+// 下端に展開して上へ前進し、ロシア軍の環状築城線（横方向の線）を破る。
+// - 全ユニットに向き（facing）がある。旋回は移動力を消費し、コストは兵種と
+// 隊形で変わる（騎兵1・縦隊歩兵1・横隊銃兵2・横隊パイク3・砲兵4・指揮官0）。
+// - 歩兵中隊は横隊／縦隊を切替可能（移動力3消費）。横隊は射撃最大・側面に弱く、
+// 縦隊は移動・旋回が速く突撃向きだが射撃は半減する。
+// - 銃兵中隊の射撃は射程2・正面アーク内のみ。砲兵は射程10・正面アーク内のみ。
+// - 大隊長が健在で近くにいる（または将軍が近くにいる）中隊は「指揮下」にあり、
+// 隊形の乱れが回復し、ゴーポーへの士気も堅くなる。
+// - ゴーポーは戦列版の設計を踏襲（迎撃射撃・士気判定・結束ボーナス・反動の乱れ）。
+// - ロシア軍の動揺が蓄積すると総崩れ。退路は上部左のカンペルホルム橋のみ。
+"use strict";
+
+const HEX_SIZE = 26;
+const MARGIN = 36;
+const SQRT3 = Math.sqrt(3);
+const ART_RANGE = 10; // 砲兵の射程
+const MUSKET_RANGE = 2; // 銃兵中隊の射程
+const BRIDGE = SCENARIO.bridge;
+const EAST_BANK = SCENARIO.eastBank;
+const BRIDGE_CAPACITY = 5; // 1ターンに橋を渡って脱出できるロシア軍ユニット数
+const FORM_COST = 3; // 隊形変更の移動力コスト
+
+// ---------- 兵種・向き ----------
+// 方向番号: 0=右 1=上 2=左上 3=左 4=左下 5=下（画面基準。neighbors() の並びと一致）
+const DIR_NAMES = ["右", "上", "左上", "左", "左下", "下"];
+const TYPE_NAMES = {
+mus: "銃兵中隊", pike: "パイク中隊", cav: "騎兵戦隊",
+art: "砲兵隊", cmd: "大隊長", gen: "将軍"
+};
+const QUALITY_NAMES = ["新兵", "正規", "精鋭"];
+function baseMp(u) {
+switch (u.type) {
+case "mus": case "pike": return 8;
+case "cav": return 16;
+case "art": return u.side === "sweden"? 4: 2;
+case "cmd": return 10;
+case "gen": return 12;
+}
+return 8;
+}
+// 旋回（60°）1回のコスト。隊形と兵種で変わる。
+function turnCostOf(unit) {
+if (unit.type === "cmd" || unit.type === "gen") return 0;
+if (unit.type === "cav") return 1;
+if (unit.type === "art") return 4;
+if (unit.form === "column") return 1; // 縦隊の歩兵は身軽に回れる
+return unit.type === "pike"? 3: 2; // 横隊: パイクの森は重く、銃兵は中間
+}
+function dirBetween(fc, fr, tc, tr) {
+const ns = neighbors(fc, fr);
+for (let d = 0; d < ns.length; d++) {
+if (ns[d][0] === tc && ns[d][1] === tr) return d;
+}
+return -1;
+}
+const CUBE_DIRS = [[1, -1, 0], [1, 0, -1], [0, 1, -1], [-1, 1, 0], [-1, 0, 1], [0, -1, 1]];
+function sectorDir(fc, fr, tc, tr) {
+const [ax, ay, az] = toCube(fc, fr);
+const [bx, by, bz] = toCube(tc, tr);
+const dx = bx - ax, dy = by - ay, dz = bz - az;
+let best = 0, bestDot = -Infinity;
+for (let d = 0; d < 6; d++) {
+const dot = dx * CUBE_DIRS[d][0] + dy * CUBE_DIRS[d][1] + dz * CUBE_DIRS[d][2];
+if (dot > bestDot) { bestDot = dot; best = d;}
+}
+return best;
+}
+function circDist(a, b) {
+const d = Math.abs(a - b) % 6;
+return Math.min(d, 6 - d);
+}
+function turnSurcharge(unit, fromFace, moveDir) {
+const steps = circDist(fromFace, moveDir);
+if (steps <= 1) return 0;
+return steps * turnCostOf(unit);
+}
+function attackAspect(attacker, defender) {
+const d = dirBetween(defender.col, defender.row, attacker.col, attacker.row);
+if (d < 0) return "front";
+const rel = circDist(d, defender.face);
+return rel <= 1? "front": rel === 2? "flank": "rear";
+}
+function isInfantry(u) { return u.type === "mus" || u.type === "pike";}
+// 指揮下: 自大隊の大隊長が3ヘックス以内に健在、または味方将軍が6以内、総司令官が8以内
+function inCommand(u) {
+for (const v of state.units) {
+if (!onMap(v) || v.side!== u.side || v === u) continue;
+if (v.type === "cmd" && v.bn && v.bn === u.bn &&
+distance(u.col, u.row, v.col, v.row) <= 3) return true;
+if (v.type === "gen" && distance(u.col, u.row, v.col, v.row) <= (v.hq? 8: 6)) return true;
+}
+return false;
+}
+// 向き・隊形を加味した実効戦力
+function facingAdjusted(attacker, defender) {
+let aStr = attackStrength(attacker, defender);
+let dStr = defenseStrength(defender);
+const aspect = attackAspect(attacker, defender);
+if (aspect === "flank") { aStr += 1; dStr -= 1; if (attacker.type === "cav") aStr += 1;}
+else if (aspect === "rear") { aStr += 2; dStr -= 2; if (attacker.type === "cav") aStr += 1;}
+// 横隊の歩兵は側背面に弱い（戦列が崩れる）
+if (aspect!== "front" && isInfantry(defender) && defender.form === "line") dStr -= 1;
+const ownDir = dirBetween(attacker.col, attacker.row, defender.col, defender.row);
+if (ownDir >= 0) {
+const ownRel = circDist(ownDir, attacker.face);
+if (ownRel === 2) aStr -= 1;
+else if (ownRel === 3) aStr -= 2;
+}
+return { aStr: Math.max(1, aStr), dStr: Math.max(1, dStr), aspect};
+}
+
+const state = {
+player: "sweden",
+turn: 1,
+phase: "sweden",
+units: [],
+selected: null,
+gapaArmed: false,
+reachable: new Map(),
+busy: false,
+log: [],
+shock: 0,
+breachNoted: false,
+collapse: false,
+bridgeDown: false,
+crossings: 0,
+winner: null
+};
+
+// ---------- 座標ユーティリティ（odd-r オフセット座標） ----------
+function key(col, row) { return col + "," + row;}
+function inBounds(col, row) { return col >= 0 && col < SCENARIO.cols && row >= 0 && row < SCENARIO.rows;}
+function terrainAt(col, row) { return TERRAIN[SCENARIO.map[row][col]];}
+function passable(col, row) { return terrainAt(col, row).cost!== Infinity;}
+function neighbors(col, row) {
+const even = (row % 2 === 0);
+const offs = even
+? [[1, 0], [0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1]]
+: [[1, 0], [1, -1], [0, -1], [-1, 0], [0, 1], [1, 1]];
+const out = [];
+for (const [dc, dr] of offs) {
+const c = col + dc, r = row + dr;
+if (inBounds(c, r)) out.push([c, r]);
+}
+return out;
+}
+function toCube(col, row) {
+const x = col - (row - (row & 1)) / 2;
+const z = row;
+return [x, -x - z, z];
+}
+function fromCube(x, y, z) {
+const row = z;
+const col = x + (row - (row & 1)) / 2;
+return [col, row];
+}
+function cubeRound(x, y, z) {
+let rx = Math.round(x), ry = Math.round(y), rz = Math.round(z);
+const dx = Math.abs(rx - x), dy = Math.abs(ry - y), dz = Math.abs(rz - z);
+if (dx > dy && dx > dz) rx = -ry - rz;
+else if (dy > dz) ry = -rx - rz;
+else rz = -rx - ry;
+return [rx, ry, rz];
+}
+function distance(aCol, aRow, bCol, bRow) {
+const [ax, ay, az] = toCube(aCol, aRow);
+const [bx, by, bz] = toCube(bCol, bRow);
+return Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz));
+}
+// 2ヘックスの中間ヘックス（射程2の射線判定用）
+function hexMidpoint(aCol, aRow, bCol, bRow) {
+const [ax, ay, az] = toCube(aCol, aRow);
+const [bx, by, bz] = toCube(bCol, bRow);
+const [mx, my, mz] = cubeRound((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+return fromCube(mx, my, mz);
+}
+function center(col, row) {
+return {
+x: MARGIN + HEX_SIZE * SQRT3 * (col + 0.5 * (row & 1)),
+y: MARGIN + HEX_SIZE * 1.5 * row + HEX_SIZE
+};
+}
+// 占有マップのキャッシュ（ユニットが動く・倒れる・脱出するたびに無効化）
+let occCache = null, occVer = 0, occBuiltVer = -1;
+function bumpOcc() { occVer++;}
+function unitAt(col, row) {
+if (occBuiltVer!== occVer) {
+occCache = new Map();
+for (const u of state.units) if (onMap(u)) occCache.set(key(u.col, u.row), u);
+occBuiltVer = occVer;
+}
+return occCache.get(key(col, row)) || null;
+}
+function onMap(u) { return u.alive &&!u.escaped;}
+function enemyOf(unit) { return unit.side === "sweden"? "russia": "sweden";}
+function sideLabel(side) { return side === "sweden"? "スウェーデン軍": "ロシア軍";}
+function inEnemyZoc(col, row, side) {
+const foe = enemyOf({ side});
+return state.units.some(u => onMap(u) && u.side === foe && u.type!== "art" &&
+distance(u.col, u.row, col, row) === 1);
+}
+function isBlizzard() { return state.turn >= SCENARIO.blizzardFrom;}
+
+// ---------- 初期化 ----------
+function initGame() {
+state.units = SCENARIO.units.map((u, i) => ({
+...u, id: "u" + i, mp: baseMp(u), maxStr: u.str, alive: true, escaped: false,
+moved: false, attacked: false, mpLeft: baseMp(u), disorderTurns: 0, chargeDist: 0,
+// スウェーデン歩兵は行軍縦隊で接近する（ロシア軍は横隊で配置についている）
+form: (u.side === "sweden" && isInfantry(u))? "column": (u.form || "line")
+}));
+bumpOcc();
+state.turn = 1;
+state.phase = "sweden";
+state.selected = null;
+state.gapaArmed = false;
+state.reachable = new Map();
+state.busy = false;
+state.log = [];
+state.shock = 0;
+state.breachNoted = false;
+state.collapse = false;
+state.bridgeDown = false;
+state.crossings = 0;
+state.winner = null;
+document.getElementById("log").innerHTML = "";
+log("ゲーム開始。1700年11月30日（グレゴリオ暦）、ナルヴァ西方の雪原。");
+log("1ヘックス＝1中隊（50m）。地図は回転表示で、画面の上が史実の東（ナロヴァ川）である。スウェーデン軍は下から上へ攻め上がる。");
+log("黄の楔がユニットの正面。旋回は兵種と隊形でコストが変わり、歩兵中隊は横隊／縦隊を切り替えられる（ボタンか F キー）。");
+log("カール12世の救援軍が、包囲中のロシア軍の環状築城線に迫る。午後、強襲が始まる。");
+log(`第${SCENARIO.blizzardFrom}ターンからは吹雪が戦場を覆い、ロシア軍の射撃を妨げる。`);
+log(state.player === "sweden"
+? "あなたはスウェーデン軍を指揮する。築城線を突破し、包囲軍を崩壊させよ。"
+: "あなたはロシア軍を指揮する。築城線を守り、強襲を撃退せよ。退路は上部左のカンペルホルム橋のみ。");
+updateStatus();
+draw();
+}
+
+// ---------- ログ・表示 ----------
+function log(msg) {
+state.log.push(msg);
+const el = document.getElementById("log");
+const p = document.createElement("p");
+p.textContent = msg;
+el.appendChild(p);
+el.scrollTop = el.scrollHeight;
+}
+function updateStatus() {
+document.getElementById("turn-info").textContent = `ターン ${Math.min(state.turn, SCENARIO.maxTurns)} / ${SCENARIO.maxTurns}`;
+document.getElementById("phase-info").textContent =
+state.phase === "over"? "終了":
+`${sideLabel(state.phase)}フェイズ（${state.phase === state.player? "あなた": "AI"}）`;
+document.getElementById("weather-info").textContent = isBlizzard()? "❄ 吹雪": "曇天";
+document.getElementById("morale-info").textContent =
+state.collapse? "露軍：総崩れ": (state.shock > 0? `露軍の動揺：${state.shock}`: "");
+document.getElementById("bridge-info").textContent =
+state.bridgeDown? "橋：崩落": `橋：健在（今ターンの脱出 ${state.crossings}/${BRIDGE_CAPACITY}）`;
+document.getElementById("end-phase").disabled = state.busy || state.phase!== state.player;
+}
+
+// ---------- 戦力計算 ----------
+function attackStrength(unit, defender) {
+let s = unit.str;
+if ((unit.disorderTurns || 0) > 0) s -= 1; // 乱れた隊形の攻撃は鈍る
+if (unit.side === "sweden" && isInfantry(unit)) {
+s += 1; // ゴー・ポー（突撃戦術）の教義
+if (defender && SCENARIO.map[defender.row][defender.col] === "t") s += 1; // 束柴で壕を埋めての強襲
+}
+if (isInfantry(unit) && unit.form === "column") s += 1; // 縦隊突撃の衝撃
+if (unit.type === "pike") {
+s += 1; // パイクの森の白兵
+if (defender && defender.type === "cav") s += 1; // 対騎兵
+}
+if (attackerHitsPikeWall(unit, defender)) s -= 1; // 横隊パイクの正面は騎兵に手強い
+if (unit.side === "sweden" && unit.type === "cav") {
+const cd = unit.chargeDist || 0;
+if (cd >= 5) s += 2;
+else if (cd >= 3) s += 1;
+if (defender && SCENARIO.map[defender.row][defender.col] === "t") s -= 1; // 騎兵は築城線に弱い
+}
+return Math.max(1, s);
+}
+function attackerHitsPikeWall(attacker, defender) {
+if (!attacker ||!defender) return false;
+if (attacker.type!== "cav" || defender.type!== "pike" || defender.form!== "line") return false;
+return attackAspect(attacker, defender) === "front";
+}
+function defenseStrength(unit) {
+let s = unit.str + terrainAt(unit.col, unit.row).def;
+if (unit.side === "russia" && isBlizzard()) s -= 1; // 吹雪が顔を打ち、銃火が効かない
+if (unit.side === "russia" && state.collapse) s -= 1; // 総崩れの混乱
+if ((unit.disorderTurns || 0) > 0) s -= 1; // 隊形の乱れ
+return Math.max(1, s);
+}
+// 銃兵中隊の射撃力
+function fireStrength(attacker, defender) {
+let s = attacker.str;
+if (attacker.form === "column") s = Math.ceil(s / 2); // 縦隊は半分しか撃てない
+if (distance(attacker.col, attacker.row, defender.col, defender.row) >= 2) s -= 1; // 遠距離
+if (attacker.quality === 0) s -= 1; // 新兵の斉射は乱れる
+if ((attacker.disorderTurns || 0) > 0) s -= 1;
+if (attacker.side === "russia" && isBlizzard()) s -= 1; // 吹雪
+return Math.max(1, s);
+}
+
+// ---------- 移動 ----------
+// （ヘックス, 向き）状態のダイクストラ（コストが小さい整数なのでバケットキュー）。
+// 到達可能ヘックスごとに { cost, face, turned, steps} を返す。
+function computeReachable(unit, flee) {
+const result = new Map();
+const maxCost = unit.mpLeft;
+if (maxCost <= 0) return result;
+// 敵ZOCヘックスの集合を先に作る（探索中の再計算を避ける）
+const foe = enemyOf(unit);
+const zoc = new Set();
+for (const v of state.units) {
+if (!onMap(v) || v.side!== foe || v.type === "art") continue;
+for (const [c, r] of neighbors(v.col, v.row)) zoc.add(key(c, r));
+}
+const dist = new Map();
+const sKey = (c, r, f) => c + "," + r + "," + f;
+dist.set(sKey(unit.col, unit.row, unit.face), 0);
+const buckets = Array.from({ length: maxCost + 1}, () => []);
+buckets[0].push([unit.col, unit.row, unit.face, 0, 0]);
+for (let cost = 0; cost <= maxCost; cost++) {
+const bucket = buckets[cost];
+for (let bi = 0; bi < bucket.length; bi++) {
+const [c, r, f, sur, steps] = bucket[bi];
+if (cost > (dist.get(sKey(c, r, f))?? Infinity)) continue;
+const stopped = !flee && !(c === unit.col && r === unit.row) && zoc.has(key(c, r));
+if (stopped) continue;
+const ns = neighbors(c, r);
+for (let d = 0; d < ns.length; d++) {
+const nc = ns[d][0], nr = ns[d][1];
+if (!passable(nc, nr)) continue;
+if (nc === EAST_BANK.col && nr === EAST_BANK.row) continue;
+if (state.bridgeDown && nc === BRIDGE.col && nr === BRIDGE.row) continue;
+const occ = unitAt(nc, nr);
+if (occ && occ.side!== unit.side) continue;
+let step = terrainAt(nc, nr).cost;
+if (isInfantry(unit) && unit.form === "column") step = Math.max(1, step - 1); // 縦隊は速い
+step += turnSurcharge(unit, f, d);
+if (!flee && zoc.has(key(nc, nr))) step += 2;
+const nCost = cost + step;
+if (nCost > maxCost) continue;
+const nk = sKey(nc, nr, d);
+if (nCost < (dist.get(nk)?? Infinity)) {
+dist.set(nk, nCost);
+const nSur = sur + turnSurcharge(unit, f, d);
+if (!occ) {
+const hk = key(nc, nr);
+const prev = result.get(hk);
+if (!prev || nCost < prev.cost) result.set(hk, { cost: nCost, face: d, turned: nSur > 0, steps: steps + 1});
+}
+buckets[nCost].push([nc, nr, d, nSur, steps + 1]);
+}
+}
+}
+}
+return result;
+}
+// その場旋回（60°）。移動力をまだ全く使っていないユニットは、コストが残量を
+// 超えても移動力全消費で1回だけ旋回できる（低移動力の砲兵・横隊パイクのための規定）。
+function rotateUnit(unit, dir) {
+if (unit.attacked) return false;
+const cost = turnCostOf(unit);
+if (cost === 0) { unit.face = (unit.face + dir + 6) % 6; return true;}
+if (unit.mpLeft >= cost) unit.mpLeft -= cost;
+else if (unit.mpLeft === unit.mp) unit.mpLeft = 0;
+else return false;
+unit.face = (unit.face + dir + 6) % 6;
+unit.moved = unit.mpLeft < unit.mp;
+return true;
+}
+// 隊形変更（横隊⇔縦隊）。歩兵中隊のみ、移動力3を消費する。
+function toggleForm(unit) {
+if (!isInfantry(unit) || unit.attacked || unit.mpLeft < FORM_COST) return false;
+unit.form = unit.form === "line"? "column": "line";
+unit.mpLeft -= FORM_COST;
+unit.moved = unit.mpLeft < unit.mp;
+return true;
+}
+function setGapaArmed(v) {
+state.gapaArmed =!!v;
+const btn = document.getElementById("gapa-toggle");
+if (btn) {
+btn.classList.toggle("armed", state.gapaArmed);
+btn.textContent = state.gapaArmed? "ゴーポー突撃：目標を選べ": "ゴーポー突撃（G）";
+}
+}
+function toggleGapa() {
+if (state.phase!== state.player || state.busy) return;
+const u = state.selected;
+if (!u || u.side!== state.player || u.side!== "sweden" ||!isInfantry(u) ||
+u.attacked || (u.disorderTurns || 0) > 0) {
+setGapaArmed(false);
+return;
+}
+sfx("tap");
+setGapaArmed(!state.gapaArmed);
+draw();
+}
+function rotateSelected(dir) {
+const u = state.selected;
+if (!u || state.phase!== state.player || state.busy || u.side!== state.player) return;
+if (!onMap(u)) return;
+if (rotateUnit(u, dir)) {
+sfx("tap");
+state.reachable = (u.mpLeft > 0 &&!u.attacked)? computeReachable(u): new Map();
+showUnitInfo(u);
+draw();
+}
+}
+function formSelected() {
+const u = state.selected;
+if (!u || state.phase!== state.player || state.busy || u.side!== state.player) return;
+if (!onMap(u)) return;
+if (toggleForm(u)) {
+sfx("tap");
+log(`　${u.name} は隊形を${u.form === "line"? "横隊": "縦隊"}に変えた。`);
+state.reachable = (u.mpLeft > 0 &&!u.attacked)? computeReachable(u): new Map();
+showUnitInfo(u);
+draw();
+}
+}
+
+// ---------- 戦闘 ----------
+const CRT = [
+[[3, 0, 0], [2, 0, 0], [2, 0, 1], [1, 1, 0], [1, 0, 1], [0, 1, 1]],
+[[2, 0, 0], [2, 0, 0], [1, 0, 0], [1, 0, 1], [0, 1, 1], [0, 2, 1]],
+[[2, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 1], [0, 2, 1], [0, 2, 2]],
+[[1, 0, 0], [1, 1, 0], [0, 1, 1], [0, 2, 1], [0, 2, 2], [0, 99, 0]],
+[[1, 1, 0], [0, 1, 1], [0, 2, 1], [0, 2, 2], [0, 3, 2], [0, 99, 0]],
+[[0, 1, 1], [0, 2, 1], [0, 2, 2], [0, 3, 2], [0, 99, 0], [0, 99, 0]]
+];
+function crtColumn(ratio) {
+if (ratio < 0.5) return 0;
+if (ratio < 1.0) return 1;
+if (ratio < 1.5) return 2;
+if (ratio < 2.5) return 3;
+if (ratio < 3.5) return 4;
+return 5;
+}
+function addDisorder(unit, n) {
+unit.disorderTurns = Math.min(3, (unit.disorderTurns || 0) + n);
+}
+function applyLoss(unit, loss) {
+if (loss >= 99) { unit.str = 0;}
+else { unit.str -= loss;}
+if (unit.str <= 0 && unit.alive) {
+unit.alive = false;
+bumpOcc();
+log(`　${sideLabel(unit.side)}の${unit.name} は壊滅した。`);
+if (unit.side === "russia") {
+if (unit.type === "gen") addShock(3, `${unit.name}の壊滅`);
+else if (unit.type === "cmd") addShock(2, `${unit.name}の壊滅`);
+else addShock(1, `${unit.name}の壊滅`);
+}
+}
+}
+function retreat(unit, hexes, attacker) {
+for (let i = 0; i < hexes && unit.alive; i++) {
+const options = neighbors(unit.col, unit.row)
+.filter(([c, r]) => passable(c, r) &&!unitAt(c, r) &&
+!(c === EAST_BANK.col && r === EAST_BANK.row) &&
+!(state.bridgeDown && c === BRIDGE.col && r === BRIDGE.row))
+.sort((a, b) => retreatScore(unit, b, attacker) - retreatScore(unit, a, attacker));
+const safe = options.filter(([c, r]) =>!inEnemyZoc(c, r, unit.side));
+const pick = (safe.length? safe: options)[0];
+if (!pick) { applyLoss(unit, 1); if (unit.alive) log(`　${sideLabel(unit.side)}の${unit.name} は退却できず追加損害。`); continue;}
+unit.col = pick[0]; unit.row = pick[1];
+bumpOcc();
+}
+}
+function retreatScore(unit, hex, attacker) {
+const d = dirBetween(unit.col, unit.row, hex[0], hex[1]);
+const rearDir = (unit.face + 3) % 6;
+const rearAlign = d >= 0? 3 - circDist(d, rearDir): 0;
+return distance(hex[0], hex[1], attacker.col, attacker.row) * 4 + rearAlign;
+}
+function resolveCombat(attacker, defender) {
+const { aStr, dStr, aspect} = facingAdjusted(attacker, defender);
+const ratio = aStr / dStr;
+const die = 1 + Math.floor(Math.random() * 6);
+let [aLoss, dLoss, dRet] = CRT[crtColumn(ratio)][die - 1];
+if (aspect!== "front" && aLoss < 99) aLoss = Math.max(0, aLoss - 1);
+if (aspect === "rear") dRet += 1;
+const aspectNote = aspect === "flank"? "": aspect === "rear"? "": "";
+log(`⚔ ${aspectNote}${sideLabel(attacker.side)}・${attacker.name}（戦力${aStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：攻-${aLoss === 99? "壊滅": aLoss} 守-${dLoss === 99? "壊滅": dLoss}${dRet? ` 守退却${dRet}`: ""}`);
+fxCombat(defender, die, attacker);
+applyLoss(defender, dLoss);
+if (defender.alive && dLoss >= 2) addDisorder(defender, 1); // 大損害で隊形が乱れる
+if (defender.alive && aspect === "rear" && dLoss >= 1) addDisorder(defender, 1);
+if (defender.alive && dRet) retreat(defender, dRet, attacker);
+applyLoss(attacker, aLoss);
+if (aspect === "rear" && dLoss >= 1 && defender.side === "russia" && defender.alive) {
+addShock(1, `${defender.name}が背面攻撃を受けた`);
+}
+attacker.attacked = true;
+noteBreach();
+checkVictory();
+}
+// ---------- 銃兵中隊の射撃（射程2・正面アーク内のみ） ----------
+function canFire(attacker, defender) {
+if (attacker.type!== "mus" || attacker.attacked) return false;
+const d = distance(attacker.col, attacker.row, defender.col, defender.row);
+if (d < 1 || d > MUSKET_RANGE) return false;
+const dir = sectorDir(attacker.col, attacker.row, defender.col, defender.row);
+if (circDist(dir, attacker.face) > 1) return false;
+if (d === 2) {
+const [mc, mr] = hexMidpoint(attacker.col, attacker.row, defender.col, defender.row);
+if (unitAt(mc, mr)) return false; // 間に部隊がいると撃てない
+const ch = SCENARIO.map[mr][mc];
+if (ch === "w") return false; // 林が遮る
+if (ch === "h" && SCENARIO.map[attacker.row][attacker.col]!== "h") return false; // 丘が遮る（丘上からは撃てる）
+}
+return true;
+}
+function resolveFire(attacker, defender) {
+const fStr = fireStrength(attacker, defender);
+const shotDir = sectorDir(defender.col, defender.row, attacker.col, attacker.row);
+const rel = circDist(shotDir, defender.face);
+let dStr = defenseStrength(defender);
+if (rel === 2) dStr = Math.max(1, dStr - 1);
+else if (rel === 3) dStr = Math.max(1, dStr - 2);
+const ratio = fStr / dStr;
+const die = 1 + Math.floor(Math.random() * 6);
+const raw = CRT[crtColumn(ratio)][die - 1][1];
+const dLoss = Math.min(1, raw);
+log(`🔫 ${sideLabel(attacker.side)}・${attacker.name} が斉射（射撃力${fStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：守-${dLoss}${raw >= 2? "＋隊形の乱れ": ""}`);
+fxFire(defender, die);
+applyLoss(defender, dLoss);
+if (defender.alive && raw >= 2) addDisorder(defender, 1);
+attacker.attacked = true;
+noteBreach();
+checkVictory();
+}
+// ---------- 砲撃（射程10・正面アーク内のみ、射線は地形のみ遮る） ----------
+function artilleryLosClear(attacker, defender) {
+const steps = distance(attacker.col, attacker.row, defender.col, defender.row);
+const [ax, ay, az] = toCube(attacker.col, attacker.row);
+const [bx, by, bz] = toCube(defender.col, defender.row);
+const onHill = SCENARIO.map[attacker.row][attacker.col] === "h";
+for (let i = 1; i < steps; i++) {
+const t = i / steps;
+const [cx, cy, cz] = cubeRound(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t);
+const [c, r] = fromCube(cx, cy, cz);
+if (!inBounds(c, r)) continue;
+const ch = SCENARIO.map[r][c];
+if (ch === "w" || ch === "C" || ch === "I") return false;
+if (ch === "h" &&!onHill) return false;
+}
+return true;
+}
+function canBombard(attacker, defender) {
+if (attacker.type!== "art" || attacker.attacked) return false;
+const d = distance(attacker.col, attacker.row, defender.col, defender.row);
+if (d < 2 || d > ART_RANGE) return false;
+// 指揮官は小目標であり、砲撃は隊列を狙うものなので、遠距離では目標にならない
+if ((defender.type === "cmd" || defender.type === "gen") && d > 4) return false;
+const dir = sectorDir(attacker.col, attacker.row, defender.col, defender.row);
+if (circDist(dir, attacker.face) > 1) return false;
+return artilleryLosClear(attacker, defender);
+}
+function resolveBombard(attacker, defender) {
+const aStr = attacker.str;
+const shotDir = sectorDir(defender.col, defender.row, attacker.col, attacker.row);
+const rel = circDist(shotDir, defender.face);
+let dStr = defenseStrength(defender);
+if (rel === 2) dStr = Math.max(1, dStr - 1);
+else if (rel === 3) dStr = Math.max(1, dStr - 2);
+if (defender.type === "cmd" || defender.type === "gen") dStr += 2; // 指揮官は砲火を避ける
+const ratio = aStr / dStr;
+const die = 1 + Math.floor(Math.random() * 6);
+const raw = CRT[crtColumn(ratio)][die - 1][1];
+const dLoss = Math.min(1, raw);
+log(`💥 ${sideLabel(attacker.side)}・${attacker.name} が砲撃（戦力${aStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：守-${dLoss}${raw >= 2? "＋隊形の乱れ": ""}`);
+fxCombat(defender, die, attacker);
+applyLoss(defender, dLoss);
+if (defender.alive && raw >= 2) addDisorder(defender, 1);
+attacker.attacked = true;
+noteBreach();
+checkVictory();
+}
+
+// ---------- ゴーポー（gå-på）突撃 ----------
+// スウェーデン歩兵中隊の特殊アクション。斉射を至近まで控えて接近し、迎撃射撃を
+// 受けながら斉射と白兵を一体化して叩く。パイク中隊の衝撃が中核で、同一大隊の
+// 隣接中隊が揃うと結束ボーナス。ロシア軍は火力戦中心の教義のため使えない。
+function canGapa(attacker, defender) {
+if (!attacker ||!defender) return false;
+if (attacker.side!== "sweden" ||!isInfantry(attacker)) return false;
+if (attacker.attacked || (attacker.disorderTurns || 0) > 0) return false;
+if (distance(attacker.col, attacker.row, defender.col, defender.row)!== 1) return false;
+const dir = dirBetween(attacker.col, attacker.row, defender.col, defender.row);
+return dir >= 0 && circDist(dir, attacker.face) <= 1;
+}
+// 結束: 攻撃中隊と同じ大隊の別の中隊が、目標に隣接していれば +1
+function gapaCohesion(attacker, defender) {
+if (!attacker.bn) return 0;
+const has = state.units.some(v => onMap(v) && v!== attacker && v.side === attacker.side &&
+isInfantry(v) && v.bn === attacker.bn &&
+distance(v.col, v.row, defender.col, defender.row) === 1);
+return has? 1: 0;
+}
+function resolveGapa(attacker, defender) {
+const aspect = attackAspect(attacker, defender);
+log(`🐎 ${sideLabel(attacker.side)}・${attacker.name} がゴーポー突撃を宣言（→ ${defender.name}）。斉射を控えて一気に接近する。`);
+sfx("cheer");
+attacker.attacked = true;
+attacker.disorderTurns = 2; // 反動: 隊形の乱れ
+// 1) 守備側の迎撃射撃（銃兵中隊のみ。背面からは撃てない、側面からは弱まる）
+if (aspect!== "rear" && defender.type === "mus") {
+const die = 1 + Math.floor(Math.random() * 6);
+let loss = die <= 2? 0: die <= 5? 1: 2;
+if (defender.side === "russia" && isBlizzard()) loss -= 1;
+if (aspect === "flank") loss -= 1;
+if ((defender.disorderTurns || 0) > 0) loss -= 1;
+if (defender.quality === 2) loss += 1; // 精鋭の迎撃は的確
+loss = Math.max(0, loss);
+sfx("volley");
+log(`　迎撃射撃（ダイス${die}）：${attacker.name} は損害 ${loss} を受けながら接近を続ける。`);
+if (loss > 0) applyLoss(attacker, loss);
+if (!attacker.alive) { checkVictory(); return;}
+} else if (aspect === "rear") {
+log(`　背面からの突撃のため、${defender.name} は迎撃射撃ができない。`);
+} else {
+log(`　${defender.name} は銃を持たないため、迎撃射撃はない。`);
+}
+// 2) 守備側の士気判定
+const mdie = 1 + Math.floor(Math.random() * 6);
+let mmod = 0;
+if (defender.quality === 0) mmod += 1; // 新兵は崩れやすい
+if (defender.quality === 2) mmod -= 1; // 精鋭は踏みとどまる
+if (defender.str <= 2) mmod += 1;
+if ((defender.disorderTurns || 0) > 0) mmod += 1;
+if (aspect === "flank") mmod += 1;
+else if (aspect === "rear") mmod += 2;
+if (defender.hq) mmod -= 1;
+if (SCENARIO.map[defender.row][defender.col] === "t") mmod -= 1; // 築城線の内側は踏みとどまりやすい
+if (inCommand(defender)) mmod -= 1; // 指揮官が近くにいると堅い
+if (mdie + mmod >= 6) {
+log(`　${defender.name} は白兵の前に崩れた（士気判定ダイス${mdie}、修正${mmod >= 0? "+": ""}${mmod}）。`);
+if (defender.side === "russia") addShock(1, `${defender.name}がゴーポー突撃に崩れた`);
+retreat(defender, 2, attacker);
+if (defender.alive && distance(attacker.col, attacker.row, defender.col, defender.row) === 1) {
+resolveGapaMelee(attacker, defender, true);
+}
+noteBreach();
+checkVictory();
+return;
+}
+log(`　${defender.name} は踏みとどまった（士気判定ダイス${mdie}、修正${mmod >= 0? "+": ""}${mmod}）。白兵戦に突入する。`);
+// 3) 斉射と白兵を一体化した攻撃
+resolveGapaMelee(attacker, defender, false);
+noteBreach();
+checkVictory();
+}
+function resolveGapaMelee(attacker, defender, broken) {
+const adj = facingAdjusted(attacker, defender);
+const cohesion = gapaCohesion(attacker, defender);
+const aStr = adj.aStr + (attacker.type === "pike"? 2: 1) + cohesion;
+const dStr = Math.max(1, adj.dStr - 1 - (broken? 1: 0));
+const ratio = aStr / dStr;
+const die = 1 + Math.floor(Math.random() * 6);
+let [aLoss, dLoss, dRet] = CRT[crtColumn(ratio)][die - 1];
+if (adj.aspect!== "front" && aLoss < 99) aLoss = Math.max(0, aLoss - 1);
+if (adj.aspect === "rear") dRet += 1;
+log(`⚔ ${sideLabel(attacker.side)}・${attacker.name}（戦力${aStr}${cohesion? "・結束+1": ""}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：攻-${aLoss === 99? "壊滅": aLoss} 守-${dLoss === 99? "壊滅": dLoss}${dRet? ` 守退却${dRet}`: ""}`);
+fxCombat(defender, die, attacker, true);
+applyLoss(defender, dLoss);
+if (defender.alive && dLoss >= 2) addDisorder(defender, 1);
+if (defender.alive && dRet) retreat(defender, dRet, attacker);
+applyLoss(attacker, aLoss);
+if (adj.aspect === "rear" && dLoss >= 1 && defender.side === "russia" && defender.alive) {
+addShock(1, `${defender.name}が背面攻撃を受けた`);
+}
+}
+
+// ---------- ロシア軍の動揺と総崩れ ----------
+function addShock(n, reason) {
+state.shock += n;
+log(`　ロシア軍の動揺が深まる（${reason}、動揺 ${state.shock}）。`);
+}
+function noteBreach() {
+if (state.breachNoted) return;
+const crossed = state.units.some(u => onMap(u) && u.side === "sweden" &&
+isInfantry(u) && u.row <= SCENARIO.breachRow);
+if (crossed) {
+state.breachNoted = true;
+addShock(2, "築城線の突破");
+}
+}
+function checkCollapse() {
+if (state.collapse || state.shock < 22) return;
+const die = 1 + Math.floor(Math.random() * 6);
+if (die <= state.shock - 21) {
+state.collapse = true;
+log("⚠ ロシア軍は総崩れとなった。将校団は統制を失い、兵はカンペルホルム橋へ殺到し始める。");
+sfx("alarm");
+updateStatus();
+}
+}
+function tryEscape(unit) {
+if (unit.side!== "russia" || state.bridgeDown) return false;
+if (unit.col!== BRIDGE.col || unit.row!== BRIDGE.row) return false;
+if (state.crossings >= BRIDGE_CAPACITY) return false;
+if (unitAt(EAST_BANK.col, EAST_BANK.row)) return false;
+unit.col = EAST_BANK.col; unit.row = EAST_BANK.row;
+unit.escaped = true;
+bumpOcc();
+state.crossings++;
+log(`　ロシア軍の${unit.name} はカンペルホルム橋を渡って脱出した（今ターン ${state.crossings}/${BRIDGE_CAPACITY}）。`);
+updateStatus();
+return true;
+}
+function checkBridgeCrowd() {
+if (state.bridgeDown ||!state.collapse) return;
+const near1 = state.units.filter(u => onMap(u) && u.side === "russia" &&
+distance(u.col, u.row, BRIDGE.col, BRIDGE.row) <= 1).length;
+const near2 = state.units.filter(u => onMap(u) && u.side === "russia" &&
+distance(u.col, u.row, BRIDGE.col, BRIDGE.row) <= 2).length;
+if (near1 >= 6 || near2 >= 10) {
+const die = 1 + Math.floor(Math.random() * 6);
+if (die <= 3) {
+state.bridgeDown = true;
+const onBridge = unitAt(BRIDGE.col, BRIDGE.row);
+log(`⚠ カンペルホルム橋が逃亡兵の重みで崩落した（判定ダイス${die}）。`);
+if (onBridge) {
+onBridge.alive = false;
+bumpOcc();
+log(`　橋の上にいた${onBridge.name} は川に落ちて壊滅した。`);
+if (onBridge.side === "russia") addShock(1, "落橋");
+}
+sfx("alarm");
+updateStatus();
+} else {
+log(`　カンペルホルム橋は殺到する兵の重みに軋みながらも持ちこたえた（判定ダイス${die}）。`);
+}
+}
+}
+
+// ---------- 勝敗 ----------
+function countSide(side, pred) {
+return state.units.filter(u => u.side === side && pred(u)).length;
+}
+const isCompany = u => isInfantry(u) || u.type === "cav";
+function victoryPoints() {
+const rusCompDead = countSide("russia", u =>!u.alive && isCompany(u));
+const rusCmdDead = countSide("russia", u =>!u.alive && u.type === "cmd");
+const rusGenDead = countSide("russia", u =>!u.alive && u.type === "gen");
+const rusEscaped = countSide("russia", u => u.escaped);
+const rusRemaining = countSide("russia", u => onMap(u));
+const sweCompDead = countSide("sweden", u =>!u.alive && isCompany(u));
+const sweCmdDead = countSide("sweden", u =>!u.alive && u.type === "cmd");
+const sweGenDead = countSide("sweden", u =>!u.alive && u.type === "gen");
+const beyond = Math.min(8, countSide("sweden", u => onMap(u) && isCompany(u) && u.row <= SCENARIO.breachRow));
+const captured = state.collapse? rusRemaining: 0;
+const sweVP = rusCompDead + rusCmdDead + rusGenDead * 3 + captured + beyond;
+const rusVP = sweCompDead * 2 + sweCmdDead + sweGenDead * 4 + rusEscaped +
+(state.breachNoted? 0: 10);
+return { sweVP, rusVP, rusCompDead, rusEscaped, captured, sweCompDead, beyond};
+}
+function judgeByPoints(prefix) {
+const vp = victoryPoints();
+const diff = vp.sweVP - vp.rusVP;
+const detail = `（VP スウェーデン ${vp.sweVP} ― ロシア ${vp.rusVP}。露軍中隊壊滅 ${vp.rusCompDead}、捕虜 ${vp.captured}、脱出 ${vp.rusEscaped}、瑞軍中隊壊滅 ${vp.sweCompDead}）`;
+if (diff >= 35) endGame("sweden", "スウェーデン軍の決定的勝利", `${prefix}ロシア包囲軍は壊滅し、ナルヴァの包囲は解かれた。史実に迫る結末である。${detail}`);
+else if (diff >= 20) endGame("sweden", "スウェーデン軍の勝利", `${prefix}ロシア軍は大きな損害を受けて退き、包囲は解かれた。${detail}`);
+else if (diff >= 8) endGame("sweden", "スウェーデン軍の小勝利", `${prefix}スウェーデン軍は築城線を破ったが、ロシア軍の多くは残った。包囲の帰趨はなお予断を許さない。${detail}`);
+else if (diff > -8) endGame("draw", "引き分け", `${prefix}両軍とも決め手を欠き、吹雪の中の戦いは痛み分けに終わった。${detail}`);
+else if (diff > -20) endGame("russia", "ロシア軍の勝利", `${prefix}築城線は持ちこたえ、スウェーデン軍の強襲は頓挫した。${detail}`);
+else endGame("russia", "ロシア軍の決定的勝利", `${prefix}スウェーデン救援軍は手痛い敗北を喫し、ナルヴァの運命は決した。${detail}`);
+}
+function checkVictory() {
+if (state.phase === "over") return true;
+const karl = state.units.find(u => u.hq && u.side === "sweden");
+if (karl &&!karl.alive) {
+endGame("russia", "ロシア軍の勝利", "カール12世が戦死した。18歳の王の冒険はナルヴァの雪原で終わり、スウェーデン軍は退いていった。");
+return true;
+}
+const rusComp = countSide("russia", u => onMap(u) && isCompany(u));
+if (rusComp === 0) { judgeByPoints("戦場にロシア軍の中隊は残っていない。"); return true;}
+const sweComp = countSide("sweden", u => onMap(u) && isCompany(u));
+if (sweComp === 0) {
+endGame("russia", "ロシア軍の勝利", "スウェーデン救援軍の中隊は壊滅した。ナルヴァの包囲は続く。");
+return true;
+}
+return false;
+}
+function judgeAtEnd() {
+judgeByPoints(`${SCENARIO.maxTurns}ターン終了。`);
+}
+function endGame(winner, baseTitle, text) {
+state.phase = "over";
+state.winner = winner;
+const title = winner === "draw"? baseTitle:
+`${winner === state.player? "勝利": "敗北"} ― ${baseTitle}`;
+document.getElementById("end-title").textContent = title;
+document.getElementById("end-text").textContent = text;
+document.getElementById("end-overlay").classList.remove("hidden");
+sfx(winner === state.player? "win": "lose");
+log(`■ ${baseTitle}：${text}`);
+updateStatus();
+draw();
+}
+
+// ---------- AI（両軍共用ドライバ） ----------
+function aiTakeTurn(side, done) {
+const actors = state.units.filter(u => onMap(u) && u.side === side);
+let i = 0;
+const step = () => {
+if (state.phase === "over") { done(); return;}
+if (i >= actors.length) { done(); return;}
+const u = actors[i++];
+if (onMap(u)) {
+const pc = u.col, pr = u.row;
+aiActivate(u);
+if (onMap(u) && (u.col!== pc || u.row!== pr)) sfx("step");
+}
+draw();
+if (checkVictory()) { done(); return;}
+setTimeout(step, 25);
+};
+step();
+}
+function bestAttackTarget(u) {
+const foeSide = enemyOf(u);
+const foes = state.units.filter(v => onMap(v) && v.side === foeSide &&
+distance(u.col, u.row, v.col, v.row) === 1 && u.type!== "art");
+if (!foes.length) return null;
+let best = null, bestScore = -Infinity;
+for (const v of foes) {
+const { aStr, dStr} = facingAdjusted(u, v);
+const score = aStr / dStr;
+if (score > bestScore) { bestScore = score; best = v;}
+}
+return best;
+}
+function bestFireTarget(u) {
+const foeSide = enemyOf(u);
+const foes = state.units.filter(v => onMap(v) && v.side === foeSide && canFire(u, v));
+if (!foes.length) return null;
+let best = null, bestScore = -Infinity;
+for (const v of foes) {
+const score = fireStrength(u, v) / defenseStrength(v) + (v.str <= 2? 0.2: 0);
+if (score > bestScore) { bestScore = score; best = v;}
+}
+return best;
+}
+function fireRatioOf(u, v) { return fireStrength(u, v) / defenseStrength(v);}
+function bestGapaTarget(u) {
+if (u.side!== "sweden" ||!isInfantry(u) || (u.disorderTurns || 0) > 0 || u.str <= 2) return null;
+const foes = state.units.filter(v => onMap(v) && v.side === "russia" && canGapa(u, v));
+if (!foes.length) return null;
+let best = null, bestScore = -Infinity;
+for (const v of foes) {
+const adj = facingAdjusted(u, v);
+const gapaRatio = (adj.aStr + (u.type === "pike"? 2: 1) + gapaCohesion(u, v)) / Math.max(1, adj.dStr - 1);
+const tempting = v.guard || v.hq || v.str <= 3 || adj.aspect!== "front" || v.quality === 0;
+const need = tempting? 0.85: 1.2;
+const score = gapaRatio - need;
+if (gapaRatio >= need && score > bestScore) { bestScore = score; best = v;}
+}
+return best;
+}
+function effectiveRatio(u, v) {
+const { aStr, dStr} = facingAdjusted(u, v);
+return aStr / dStr;
+}
+function bestBombardTarget(u) {
+const foeSide = enemyOf(u);
+const foes = state.units.filter(v => onMap(v) && v.side === foeSide && canBombard(u, v));
+if (!foes.length) return null;
+const adjDef = (v) => {
+const rel = circDist(sectorDir(v.col, v.row, u.col, u.row), v.face);
+return defenseStrength(v) - (rel === 2? 1: rel === 3? 2: 0);
+};
+foes.sort((a, b) => adjDef(a) - adjDef(b));
+return foes[0];
+}
+function nearestFoe(u, pred) {
+const foeSide = enemyOf(u);
+const foes = state.units.filter(v => onMap(v) && v.side === foeSide && (!pred || pred(v)));
+if (!foes.length) return null;
+foes.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row));
+return foes[0];
+}
+function aiActivate(u) {
+if (u.side === "russia" && state.collapse &&!state.bridgeDown) { aiRout(u); return;}
+if (u.type === "art") aiActivateArt(u);
+else if (u.type === "cmd" || u.type === "gen") aiActivateLeader(u);
+else if (u.type === "cav") aiActivateCav(u);
+else if (u.guard) aiActivateGuard(u);
+else if (u.side === "sweden") aiActivateSweInf(u);
+else aiActivateRusInf(u);
+if (onMap(u)) aiFaceNearest(u, 4);
+}
+function aiFaceNearest(u, maxDist) {
+if (u.attacked) return;
+const foe = nearestFoe(u);
+if (!foe ||!onMap(foe)) return;
+if (distance(u.col, u.row, foe.col, foe.row) > maxDist) return;
+const want = sectorDir(u.col, u.row, foe.col, foe.row);
+let guard = 0;
+while (u.face!== want && guard++ < 3) {
+const diff = (want - u.face + 6) % 6;
+const dir = diff <= 3? 1: -1;
+if (!rotateUnit(u, dir)) break;
+}
+}
+function moveToward(u, goalFn, opts) {
+const reach = computeReachable(u, opts && opts.flee);
+let best = null, bestScore = Infinity, bestEntry = null;
+const curScore = goalFn(u.col, u.row);
+for (const [k, entry] of reach.entries()) {
+const [c, r] = k.split(",").map(Number);
+let s = goalFn(c, r);
+if (opts && opts.aspect && u.type!== "art") {
+for (const v of state.units) {
+if (!onMap(v) || v.side === u.side) continue;
+if (distance(c, r, v.col, v.row)!== 1) continue;
+const rel = circDist(dirBetween(v.col, v.row, c, r), v.face);
+if (rel === 3) s -= 30;
+else if (rel === 2) s -= 15;
+}
+}
+if (s < bestScore) { bestScore = s; best = [c, r]; bestEntry = entry;}
+}
+if (best && bestScore < curScore) {
+u.col = best[0]; u.row = best[1];
+u.face = bestEntry.face;
+u.mpLeft -= bestEntry.cost;
+u.moved = u.mpLeft < u.mp;
+u.chargeDist = (u.chargeDist || 0) + (bestEntry.steps || 0);
+bumpOcc();
+}
+}
+// AIの隊形変更（コストが払える場合のみ）
+function aiSetForm(u, form) {
+if (!isInfantry(u) || u.form === form || u.attacked || u.mpLeft < FORM_COST) return;
+u.form = form;
+u.mpLeft -= FORM_COST;
+u.moved = u.mpLeft < u.mp;
+}
+// その場での攻撃行動（ゴーポー→白兵→射撃）。実行したら true
+function tryAttackInPlace(u, allowGapa) {
+if (u.attacked ||!onMap(u)) return false;
+if (allowGapa) {
+const g = bestGapaTarget(u);
+if (g) { resolveGapa(u, g); return true;}
+}
+const foe = bestAttackTarget(u);
+if (foe && effectiveRatio(u, foe) >= 0.9) { resolveCombat(u, foe); return true;}
+if (u.type === "mus") {
+const ft = bestFireTarget(u);
+if (ft && fireRatioOf(u, ft) >= 0.55) { resolveFire(u, ft); return true;}
+}
+return false;
+}
+
+// ---------- 砲兵AI ----------
+function aiActivateArt(u) {
+const foe = bestBombardTarget(u);
+if (foe) { resolveBombard(u, foe); return;}
+if (u.side === "sweden") {
+// ヘルマンスベルクの丘（11,22 付近）を目指し、射程に線を捉える
+moveToward(u, (c, r) => {
+let s = distance(c, r, 11, 22) * 10;
+if (SCENARIO.map[r][c] === "h") s -= 25;
+return s;
+});
+const foe2 = bestBombardTarget(u);
+if (foe2) { resolveBombard(u, foe2); return;}
+} else {
+// ロシア砲兵は動かず、最も近い脅威へ旋回して砲撃を試みる（攻城砲は要塞向きから転換）
+aiFaceNearest(u, 12);
+const foe3 = bestBombardTarget(u);
+if (foe3) resolveBombard(u, foe3);
+}
+}
+
+// ---------- 指揮官AI（大隊長・将軍） ----------
+function centroidOf(units) {
+if (!units.length) return null;
+const c = units.reduce((a, u) => a + u.col, 0) / units.length;
+const r = units.reduce((a, u) => a + u.row, 0) / units.length;
+return { col: Math.round(c), row: Math.round(r)};
+}
+function aiActivateLeader(u) {
+// ド・クロワ: 敵が迫れば橋方面（上部左）へ下がる
+if (u.hq && u.side === "russia") {
+const threat = state.units.some(v => onMap(v) && v.side === "sweden" &&
+distance(u.col, u.row, v.col, v.row) <= 3);
+if (threat) {
+moveToward(u, (c, r) => distance(c, r, 5, 3) * 100 + terrainAt(c, r).cost -
+state.units.filter(v => onMap(v) && v.side === "sweden" && distance(c, r, v.col, v.row) === 1).length * 60);
+}
+const foeH = bestAttackTarget(u);
+if (foeH && effectiveRatio(u, foeH) >= 1.2) resolveCombat(u, foeH);
+return;
+}
+// カール12世: 歩兵の重心に付き従うが、敵に隣接する位置は避ける
+if (u.hq && u.side === "sweden") {
+const inf = state.units.filter(v => onMap(v) && v.side === "sweden" && isInfantry(v));
+const ctr = centroidOf(inf);
+if (ctr) {
+const gp = { col: ctr.col, row: Math.min(SCENARIO.rows - 1, ctr.row + 2) }; // 重心の少し後方に付く
+if (distance(u.col, u.row, gp.col, gp.row) > 2) {
+moveToward(u, (c, r) => {
+let s = distance(c, r, gp.col, gp.row) * 100 + terrainAt(c, r).cost;
+s += state.units.filter(v => onMap(v) && v.side === "russia" && distance(c, r, v.col, v.row) === 1).length * 10000; // 敵隣接は絶対に避ける
+s += state.units.filter(v => onMap(v) && v.side === "russia" && distance(c, r, v.col, v.row) <= 2).length * 40;
+return s;
+});
+}
+}
+const foeK = bestAttackTarget(u);
+if (foeK && effectiveRatio(u, foeK) >= 1.3) resolveCombat(u, foeK);
+return;
+}
+// 大隊長: 自大隊の中隊の重心に付く
+if (u.type === "cmd" && u.bn) {
+const companies = state.units.filter(v => onMap(v) && v.bn === u.bn && isInfantry(v));
+const ctr = centroidOf(companies);
+if (ctr && distance(u.col, u.row, ctr.col, ctr.row) > 2) {
+moveToward(u, (c, r) => {
+let s = distance(c, r, ctr.col, ctr.row) * 100 + terrainAt(c, r).cost;
+s += state.units.filter(v => onMap(v) && v.side!== u.side && distance(c, r, v.col, v.row) === 1).length * 50;
+return s;
+});
+}
+return;
+}
+// 将軍: 担当翼の歩兵の重心に付く（自位置に近い中隊群）
+const near = state.units.filter(v => onMap(v) && v.side === u.side && isInfantry(v))
+.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row))
+.slice(0, 8);
+const ctr2 = centroidOf(near);
+if (ctr2 && distance(u.col, u.row, ctr2.col, ctr2.row) > 3) {
+moveToward(u, (c, r) => {
+let s = distance(c, r, ctr2.col, ctr2.row) * 100 + terrainAt(c, r).cost;
+s += state.units.filter(v => onMap(v) && v.side!== u.side && distance(c, r, v.col, v.row) === 1).length * 50;
+return s;
+});
+}
+}
+
+// ---------- 騎兵AI ----------
+function aiActivateCav(u) {
+const approach = SCENARIO.bridgeApproach;
+// スウェーデン左翼騎兵: カンペルホルム橋の手前を抑えて退路を断つ
+if (u.side === "sweden" && u.bn === "cav-n") {
+if (distance(u.col, u.row, approach.col, approach.row) > 1) {
+moveToward(u, (c, r) => {
+let s = distance(c, r, approach.col, approach.row) * 100 + terrainAt(c, r).cost;
+if (distance(c, r, approach.col, approach.row) > 1 && inEnemyZoc(c, r, u.side)) s += 15;
+return s;
+});
+}
+const foeB = bestAttackTarget(u);
+if (foeB && effectiveRatio(u, foeB) >= 0.9) resolveCombat(u, foeB);
+return;
+}
+// ロシア橋側竜騎兵: 橋の手前を守る
+if (u.side === "russia" && u.bn === "drag-n") {
+const threat = state.units.some(v => onMap(v) && v.side === "sweden" &&
+distance(v.col, v.row, approach.col, approach.row) <= 5);
+if (threat && distance(u.col, u.row, approach.col, approach.row) > 1) {
+moveToward(u, (c, r) => distance(c, r, approach.col, approach.row) * 100 + terrainAt(c, r).cost);
+}
+const foeD = bestAttackTarget(u);
+if (foeD && effectiveRatio(u, foeD) >= 0.9) resolveCombat(u, foeD);
+return;
+}
+// その他の騎兵: 最も近い敵（野営地側を優先）へ
+const target = nearestFoe(u);
+if (target && distance(u.col, u.row, target.col, target.row) > 1) {
+moveToward(u, (c, r) => {
+let s = distance(c, r, target.col, target.row) * 100 + terrainAt(c, r).cost - terrainAt(c, r).def * 2;
+if (distance(c, r, target.col, target.row) > 1 && inEnemyZoc(c, r, u.side)) s += 15;
+return s;
+}, { aspect: true});
+}
+const foe = bestAttackTarget(u);
+if (foe && effectiveRatio(u, foe) >= 0.9) resolveCombat(u, foe);
+}
+
+// ---------- 守備中隊AI（ロシア第1線） ----------
+// 陣地を動かず、脅威へ向きを変え、射撃・白兵で迎え撃つ
+function aiActivateGuard(u) {
+aiFaceNearest(u, 6);
+if (tryAttackInPlace(u, false)) return;
+// 隣接する敵がいなければ、射程内の敵へ向き直してもう一度試す
+aiFaceNearest(u, 3);
+tryAttackInPlace(u, false);
+}
+
+// ---------- スウェーデン歩兵AI ----------
+// 方針: 縦隊で接近し、近づけば横隊に展開（銃兵）。パイクは縦隊のまま突撃する。
+// 自分の正面帯の守備中隊を狙い、線を越えたら野営地の将軍・予備を狙う。
+function aiActivateSweInf(u) {
+const foe0 = nearestFoe(u);
+const d0 = foe0? distance(u.col, u.row, foe0.col, foe0.row): 99;
+if (u.type === "mus") {
+if (d0 <= 5 && u.form === "column") aiSetForm(u, "line");
+else if (d0 > 6 && u.form === "line") aiSetForm(u, "column");
+} else if (u.form === "line") aiSetForm(u, "column");
+if (tryAttackInPlace(u, true)) return;
+// 目標選定
+let goal = null;
+if (state.collapse) {
+// 総崩れ後は敗走兵を追わず、野営地の占領と将軍の捕捉へ向かう
+goal = nearestFoe(u, v => v.type === "gen") || nearestFoe(u, v => v.type === "art") || null;
+if (goal) {
+moveToward(u, (c, r) => distance(c, r, goal.col, goal.row) * 100 + terrainAt(c, r).cost);
+tryAttackInPlace(u, true);
+}
+return;
+}
+if (u.row <= SCENARIO.breachRow + 2) {
+goal = nearestFoe(u, v => v.type === "gen") || nearestFoe(u);
+} else {
+const line = state.units.filter(v => onMap(v) && v.side === "russia" && v.guard && isCompany(v));
+const band = line.filter(v => Math.abs(v.row - u.row) <= 7);
+const pool = band.length? band: line;
+if (pool.length) {
+pool.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row));
+goal = pool[0];
+} else goal = nearestFoe(u);
+}
+if (goal) {
+moveToward(u, (c, r) => {
+const dGoal = distance(c, r, goal.col, goal.row);
+const t = terrainAt(c, r);
+let s = dGoal * 100 + t.cost - t.def * 2;
+if (dGoal > 1 && inEnemyZoc(c, r, u.side)) s += 15;
+if (SCENARIO.map[r][c] === "t" &&!unitAt(c, r)) s -= 25; // 空いた築城線ヘックスを抜ける
+return s;
+}, { aspect: true});
+}
+if (u.type === "mus" && u.form === "column") {
+const f2 = nearestFoe(u);
+if (f2 && distance(u.col, u.row, f2.col, f2.row) <= 4) aiSetForm(u, "line");
+}
+tryAttackInPlace(u, true);
+}
+
+// ---------- ロシア予備歩兵AI ----------
+// 方針: 線の後方で待機し、迫った・越えたスウェーデン中隊を迎え撃つ
+function aiActivateRusInf(u) {
+if (tryAttackInPlace(u, false)) return;
+const threats = state.units.filter(v => onMap(v) && v.side === "sweden" && isCompany(v) && v.row <= 19)
+.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row));
+const threat = threats[0];
+if (threat && distance(u.col, u.row, threat.col, threat.row) <= 9) {
+moveToward(u, (c, r) => {
+let s = distance(c, r, threat.col, threat.row) * 100 + terrainAt(c, r).cost - terrainAt(c, r).def * 2;
+if (SCENARIO.map[r][c] === "t") s -= 20;
+return s;
+}, { aspect: true});
+tryAttackInPlace(u, false);
+return;
+}
+// 脅威がなければ線の守備中隊の後方に付く
+const line = state.units.filter(v => onMap(v) && v.side === "russia" && v.guard && isCompany(v));
+if (line.length) {
+line.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row));
+const g = line[0];
+const gx = g.col, gy = Math.min(SCENARIO.rows - 1, g.row + 3);
+if (distance(u.col, u.row, gx, gy) > 1) {
+moveToward(u, (c, r) => distance(c, r, gx, gy) * 100 + terrainAt(c, r).cost);
+}
+}
+}
+
+// ---------- 総崩れ時のロシア軍AI（橋への敗走） ----------
+function aiRout(u) {
+if (tryEscape(u)) return;
+if (u.type === "art") return; // 砲兵は置き去りにされる
+moveToward(u, (c, r) => distance(c, r, BRIDGE.col, BRIDGE.row) * 100 + terrainAt(c, r).cost, { flee: true });
+bumpOcc();
+tryEscape(u);
+const foe = bestAttackTarget(u);
+if (foe && Math.random() < 0.35 && effectiveRatio(u, foe) >= 0.9) {
+resolveCombat(u, foe);
+}
+}
+
+// ---------- ターン進行 ----------
+function startPhase() {
+// 隊形の乱れは、自軍フェイズ開始時に「指揮下」のユニットだけ1ずつ回復する
+for (const u of state.units) {
+if (u.side === state.phase && (u.disorderTurns || 0) > 0 && inCommand(u)) u.disorderTurns--;
+}
+log(`— ターン${state.turn} ${sideLabel(state.phase)}フェイズ${state.phase === state.player? "（あなた）": "（AI）"} —`);
+sfx("phase");
+if (state.phase === "russia") checkCollapse();
+if (state.phase === state.player) {
+state.busy = false;
+updateStatus();
+draw();
+return;
+}
+state.busy = true;
+updateStatus();
+draw();
+aiTakeTurn(state.phase, () => {
+state.busy = false;
+if (state.phase === "over") { updateStatus(); draw(); return;}
+advancePhase();
+});
+}
+function advancePhase() {
+state.selected = null;
+setGapaArmed(false);
+state.reachable = new Map();
+if (state.phase === "sweden") {
+state.phase = "russia";
+startPhase();
+return;
+}
+checkBridgeCrowd();
+if (state.phase === "over") return;
+if (checkVictory()) return;
+if (state.turn >= SCENARIO.maxTurns) { judgeAtEnd(); return;}
+state.turn++;
+state.crossings = 0;
+for (const u of state.units) { u.moved = false; u.attacked = false; u.mpLeft = u.mp; u.chargeDist = 0;}
+state.phase = "sweden";
+if (state.turn === SCENARIO.blizzardFrom) log("❄ 吹雪が戦場を覆った。雪はロシア軍の顔を打ち、その銃火を乱している。スウェーデン軍は風を背に進む。");
+noteBreach();
+updateStatus();
+startPhase();
+}
+function endPhase() {
+if (state.phase!== state.player || state.busy) return;
+for (const u of state.units) {
+if (onMap(u) && u.side === state.player && u.side === "russia") tryEscape(u);
+}
+advancePhase();
+}
+function kickoff() {
+if (state.phase!== "over" && state.phase!== state.player) startPhase();
+}
+
+// ---------- 入力 ----------
+// ---------- ズーム／パン（ビュー変換） ----------
+// 描画はビュー変換（拡大率 k ＋平行移動 tx, ty）を通す。ワールド座標（center()
+// が返す設計座標）の点 (wx, wy) は、キャンバス座標 (wx*k + tx, wy*k + ty) に
+// 写る。倍率は全体表示（k=1）を基準に 0.5〜2.5 倍。初期表示は全体表示。
+const view = { k: 1, tx: 0, ty: 0 };
+const VIEW_MIN = 0.5, VIEW_MAX = 2.5;
+function clampView() {
+  const canvas = document.getElementById("map");
+  const cw = canvas.width, ch = canvas.height;
+  view.k = Math.min(VIEW_MAX, Math.max(VIEW_MIN, view.k));
+  const w = cw * view.k, h = ch * view.k; // ワールドの広がりはキャンバス設計寸法と一致
+  view.tx = w <= cw ? (cw - w) / 2 : Math.min(0, Math.max(cw - w, view.tx));
+  view.ty = h <= ch ? (ch - h) / 2 : Math.min(0, Math.max(ch - h, view.ty));
+}
+function resetView() {
+  view.k = 1; view.tx = 0; view.ty = 0;
+  clampView();
+  draw();
+}
+// キャンバス座標 (px, py) の下にあるワールド点を固定したまま倍率を変える
+function zoomAt(px, py, factor) {
+  const wx = (px - view.tx) / view.k, wy = (py - view.ty) / view.k;
+  view.k = Math.min(VIEW_MAX, Math.max(VIEW_MIN, view.k * factor));
+  view.tx = px - wx * view.k;
+  view.ty = py - wy * view.k;
+  clampView();
+  draw();
+}
+// イベント座標 → キャンバスピクセル座標
+function canvasPoint(ev) {
+  const canvas = (ev.target && ev.target.getBoundingClientRect)
+    ? ev.target : document.getElementById("map");
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (ev.clientX - rect.left) * (canvas.width / rect.width),
+    y: (ev.clientY - rect.top) * (canvas.height / rect.height)
+  };
+}
+function hexFromEvent(ev) {
+  const p = canvasPoint(ev);
+  // ビュー変換の逆変換でワールド座標に戻してから判定する
+  const px = (p.x - view.tx) / view.k;
+  const py = (p.y - view.ty) / view.k;
+  let best = null, bestD = Infinity;
+  for (let r = 0; r < SCENARIO.rows; r++) {
+    for (let c = 0; c < SCENARIO.cols; c++) {
+      const { x, y } = center(c, r);
+      const d = Math.hypot(px - x, py - y);
+      if (d < bestD) { bestD = d; best = [c, r]; }
+    }
+  }
+  return bestD <= HEX_SIZE * 1.05 ? best : null;
+}
+// ---------- ポインタ操作（タップ選択／ドラッグでパン／ピンチズーム） ----------
+// タップ（動かさずに離す）は従来どおりユニット選択・攻撃に使う。パンとピンチは
+// タップと競合しないよう、移動量がしきい値を超えた時点でタップを無効化する。
+const activePointers = new Map(); // pointerId -> キャンバス座標
+let gesture = null; // {type:"pan",...} | {type:"pinch",...}
+function onPointerDown(ev) {
+  const canvas = document.getElementById("map");
+  try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* 捕捉できなくても続行 */ }
+  const p = canvasPoint(ev);
+  activePointers.set(ev.pointerId, p);
+  if (activePointers.size === 1) {
+    gesture = { type: "pan", startX: p.x, startY: p.y, tx0: view.tx, ty0: view.ty, moved: false };
+  } else if (activePointers.size === 2) {
+    const [a, b] = [...activePointers.values()];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    gesture = {
+      type: "pinch",
+      d0: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      k0: view.k,
+      wx: (mid.x - view.tx) / view.k, wy: (mid.y - view.ty) / view.k,
+      moved: true
+    };
+  }
+}
+function onPointerMove(ev) {
+  if (!activePointers.has(ev.pointerId)) return;
+  const p = canvasPoint(ev);
+  activePointers.set(ev.pointerId, p);
+  if (!gesture) return;
+  if (gesture.type === "pan" && activePointers.size === 1) {
+    const dx = p.x - gesture.startX, dy = p.y - gesture.startY;
+    if (Math.hypot(dx, dy) > 7) gesture.moved = true;
+    if (gesture.moved) {
+      view.tx = gesture.tx0 + dx;
+      view.ty = gesture.ty0 + dy;
+      clampView();
+      draw();
+    }
+  } else if (gesture.type === "pinch" && activePointers.size === 2) {
+    const [a, b] = [...activePointers.values()];
+    const d = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    view.k = Math.min(VIEW_MAX, Math.max(VIEW_MIN, gesture.k0 * d / gesture.d0));
+    view.tx = mid.x - gesture.wx * view.k;
+    view.ty = mid.y - gesture.wy * view.k;
+    clampView();
+    draw();
+  }
+}
+function onPointerUp(ev) {
+  const wasTap = !!gesture && gesture.type === "pan" && !gesture.moved && activePointers.size === 1;
+  activePointers.delete(ev.pointerId);
+  if (activePointers.size === 0) {
+    gesture = null;
+  } else if (activePointers.size === 1) {
+    // ピンチから1本指に戻ったらパンを仕切り直す（タップにはしない）
+    const [p] = [...activePointers.values()];
+    gesture = { type: "pan", startX: p.x, startY: p.y, tx0: view.tx, ty0: view.ty, moved: true };
+  }
+  if (wasTap) onTap(ev);
+}
+function onPointerCancel(ev) {
+  activePointers.delete(ev.pointerId);
+  if (activePointers.size === 0) gesture = null;
+}
+function showUnitInfo(u, col, row) {
+  const el = document.getElementById("unit-detail");
+  if (u) {
+    const t = terrainAt(u.col, u.row);
+    const formNote = isInfantry(u)
+      ? (u.form === "line" ? "横隊（射撃最大・旋回遅・側面に弱い）" : "縦隊（移動・旋回が速い・射撃半減・突撃+1）")
+      : "—";
+    el.innerHTML = `<strong>${u.name}</strong>（${sideLabel(u.side)}・${TYPE_NAMES[u.type]}${u.bnName ? "／" + u.bnName : ""}）<br>` +
+      `戦力 ${u.str} / ${u.maxStr}（攻撃時 ${attackStrength(u)}・防御時 ${defenseStrength(u)}${u.type === "mus" ? `・射撃力 ${fireStrength(u, u)}` : ""}）<br>` +
+      `向き：${DIR_NAMES[u.face]}／地形：${t.name}／練度：${QUALITY_NAMES[u.quality]}／隊形：${formNote}<br>` +
+      `指揮：${inCommand(u) ? "指揮下（乱れ回復・士気に有利）" : "指揮外"}` +
+      ((u.disorderTurns || 0) > 0 ? `<br>⚠ 隊形の乱れ ${u.disorderTurns}（攻撃・防御-1、ゴーポー不可）` : "") +
+      (u.side === "sweden" && u.type === "cav" && (u.chargeDist || 0) >= 3 ? `<br>楔・密集突撃の勢い：今フェイズ ${u.chargeDist} ヘックス駆けて攻撃+${u.chargeDist >= 5 ? 2 : 1}` : "") +
+      (u.side === state.player && state.phase === state.player ? `<br>移動力：残り ${u.mpLeft}（移動：${u.moved ? "一部使用" : "未使用"}／攻撃：${u.attacked ? "済" : "可"}）　旋回 Q（左）／E（右）・隊形変更 F（歩兵のみ、移動力3）` : "") +
+      (u.side === "russia" && u.col === BRIDGE.col && u.row === BRIDGE.row && !state.bridgeDown
+        ? `<br>橋の上にいる。フェイズ終了時に枠があれば対岸へ脱出する（今ターン ${state.crossings}/${BRIDGE_CAPACITY}）。` : "");
+  } else if (col !== undefined) {
+    const t = terrainAt(col, row);
+    el.innerHTML = t.cost === Infinity
+      ? `地形：${t.name}（進入不可）`
+      : `地形：${t.name}（移動コスト ${t.cost}、防御ボーナス +${t.def}）`;
+  }
+}
+function afterAction(sel, c, r) {
+  state.reachable = new Map();
+  state.selected = onMap(sel) ? sel : null;
+  showUnitInfo(state.selected, c, r);
+  updateStatus();
+  draw();
+}
+function onTap(ev) {
+  if (state.phase !== state.player || state.busy) return;
+  const hex = hexFromEvent(ev);
+  if (!hex) return;
+  const [c, r] = hex;
+  const clicked = unitAt(c, r);
+  const sel = state.selected;
+  if (sel && clicked && clicked.side !== state.player && !sel.attacked) {
+    if (state.gapaArmed && canGapa(sel, clicked)) {
+      setGapaArmed(false);
+      resolveGapa(sel, clicked);
+      afterAction(sel, c, r);
+      return;
+    }
+    if (sel.type === "art") {
+      if (canBombard(sel, clicked)) {
+        resolveBombard(sel, clicked);
+        afterAction(sel, c, r);
+        return;
+      }
+    } else if (distance(sel.col, sel.row, c, r) === 1) {
+      resolveCombat(sel, clicked);
+      afterAction(sel, c, r);
+      return;
+    } else if (sel.type === "mus" && canFire(sel, clicked)) {
+      resolveFire(sel, clicked);
+      afterAction(sel, c, r);
+      return;
+    }
+  }
+  if (sel && !clicked && state.reachable.has(key(c, r)) && !sel.attacked) {
+    const entry = state.reachable.get(key(c, r));
+    sel.col = c; sel.row = r; sel.face = entry.face;
+    sel.mpLeft -= entry.cost;
+    sel.moved = sel.mpLeft < sel.mp;
+    sel.chargeDist = (sel.chargeDist || 0) + (entry.steps || 0);
+    bumpOcc();
+    sfx("move");
+    if (sel.side === "russia") tryEscape(sel);
+    if (!onMap(sel)) { state.selected = null; state.reachable = new Map(); }
+    else state.reachable = (sel.mpLeft > 0 && !sel.attacked) ? computeReachable(sel) : new Map();
+    showUnitInfo(onMap(sel) ? sel : null, c, r);
+    updateStatus();
+    draw();
+    return;
+  }
+  if (clicked && clicked.side === state.player) {
+    state.selected = clicked;
+    setGapaArmed(false);
+    sfx("tap");
+    state.reachable = (!clicked.attacked && clicked.mpLeft > 0) ? computeReachable(clicked) : new Map();
+    showUnitInfo(clicked);
+  } else {
+    state.selected = clicked && clicked.side !== state.player ? state.selected : null;
+    if (!clicked) { state.reachable = new Map(); }
+    showUnitInfo(clicked, c, r);
+  }
+  draw();
+}
+
+// ---------- 描画・演出（プレゼンテーション層） ----------
+// この節は見た目専用であり、ゲームの状態は一切変更しない。
+const renderPos = new Map();
+const combatFx = [];
+let snowFlakes = null;
+let paperTex = null;
+
+function sfx(name, arg) {
+  try {
+    if (typeof Snd !== "undefined" && Snd && typeof Snd[name] === "function") Snd[name](arg);
+  } catch (e) { /* 音響の失敗は無視する */ }
+}
+// 戦闘演出の登録。音は攻撃の種類で振り分ける: 砲撃=大砲、歩兵白兵=斉射＋歓声、
+// 騎兵=いななき＋歓声（戦列版と同じ割り当て）。
+function fxCombat(defender, die, attacker, silent) {
+  const { x, y } = center(defender.col, defender.row);
+  combatFx.push({ x, y, die, t0: performance.now() });
+  if (silent) return;
+  if (!attacker) sfx("combat");
+  else if (attacker.type === "art") sfx("combat");
+  else if (attacker.type === "cav") sfx("meleeCav");
+  else sfx("meleeInf");
+}
+// 射撃演出（斉射の音のみ）
+function fxFire(defender, die) {
+  const { x, y } = center(defender.col, defender.row);
+  combatFx.push({ x, y, die, t0: performance.now() });
+  sfx("volley");
+}
+function hash2(c, r, k) {
+  let n = (c * 374761393 + r * 668265263 + (k || 0) * 1442695041) >>> 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+function getPaper(w, h) {
+  if (paperTex) return paperTex;
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#e6e4da";
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 26; i++) {
+    const x = hash2(i, 7, 1) * w, y = hash2(3, i, 2) * h, r = 90 + hash2(i, i, 3) * 190;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, i % 2 === 0 ? "rgba(90,100,120,0.05)" : "rgba(255,255,250,0.06)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 2400; i++) {
+    const x = hash2(i, 11, 4) * w, y = hash2(13, i, 5) * h;
+    g.fillStyle = i % 3 === 0 ? "rgba(100,105,110,0.05)" : "rgba(255,255,250,0.05)";
+    g.fillRect(x, y, 1.4, 1.4);
+  }
+  paperTex = cv;
+  return cv;
+}
+function hexPath(ctx, x, y, size) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI / 180 * (60 * i - 30);
+    const hx = x + size * Math.cos(angle);
+    const hy = y + size * Math.sin(angle);
+    if (i === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+  }
+  ctx.closePath();
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+
+// ---------- 地形の装飾 ----------
+function drawHillDecor(ctx, x, y, c, r) {
+  const mounds = [[-8, 2, 11], [7, 4, 9], [-1, -5, 8]];
+  for (let i = 0; i < mounds.length; i++) {
+    const px = x + mounds[i][0] + (hash2(c, r, 20 + i) - 0.5) * 3;
+    const py = y + mounds[i][1];
+    const w = mounds[i][2], h = w * 0.58;
+    ctx.beginPath();
+    ctx.moveTo(px - w / 2, py + h / 2);
+    ctx.quadraticCurveTo(px, py - h, px + w / 2, py + h / 2);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(133,118,84,0.55)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(px, py - h * 0.82);
+    ctx.quadraticCurveTo(px + w * 0.18, py - h * 0.05, px + w / 2, py + h / 2);
+    ctx.lineTo(px, py + h / 2);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(96,84,55,0.35)";
+    ctx.fill();
+  }
+}
+function drawTree(ctx, x, y, s) {
+  ctx.fillStyle = "#4a3826";
+  ctx.fillRect(x - 1, y + 3 * s, 2, 3.4 * s);
+  ctx.beginPath();
+  ctx.moveTo(x, y - 6 * s);
+  ctx.lineTo(x - 4.6 * s, y + 1.6 * s);
+  ctx.lineTo(x + 4.6 * s, y + 1.6 * s);
+  ctx.closePath();
+  ctx.fillStyle = "#3d5c38";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x, y - 3.4 * s);
+  ctx.lineTo(x - 3.8 * s, y + 3.6 * s);
+  ctx.lineTo(x + 3.8 * s, y + 3.6 * s);
+  ctx.closePath();
+  ctx.fillStyle = "#4c7046";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(x, y - 6 * s);
+  ctx.lineTo(x - 1.8 * s, y - 3.2 * s);
+  ctx.lineTo(x + 1.8 * s, y - 3.2 * s);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(245,248,250,0.85)";
+  ctx.fill();
+}
+function drawWoodsDecor(ctx, x, y, c, r) {
+  const spots = [[-9, -3], [8, -7], [1, 6], [-3, -10]];
+  for (let i = 0; i < spots.length; i++) {
+    const px = x + spots[i][0] + (hash2(c, r, 30 + i) - 0.5) * 4;
+    const py = y + spots[i][1] + (hash2(c, r, 40 + i) - 0.5) * 3;
+    drawTree(ctx, px, py, 0.7 + hash2(c, r, 50 + i) * 0.3);
+  }
+}
+function drawPlainDecor(ctx, x, y, c, r) {
+  ctx.strokeStyle = "rgba(140,150,160,0.35)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    const px = x + (hash2(c, r, 70 + i) - 0.5) * 22;
+    const py = y + (hash2(c, r, 80 + i) - 0.5) * 17;
+    ctx.beginPath();
+    ctx.moveTo(px - 4, py);
+    ctx.quadraticCurveTo(px, py - 2.2, px + 4, py);
+    ctx.stroke();
+  }
+}
+function drawWorksDecor(ctx, x, y, c, r) {
+  // 下側（スウェーデン側）の壕の影
+  ctx.fillStyle = "rgba(70,55,30,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(x + 2, y + 8, 11, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // 土塁
+  ctx.beginPath();
+  ctx.ellipse(x, y - 2, 12, 9, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(122,95,52,0.75)";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x, y - 3, 8, 6, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(146,118,66,0.8)";
+  ctx.fill();
+  // 逆茂木・杭（下＝攻め手側へ向けて）
+  ctx.strokeStyle = "#5d4630";
+  ctx.lineWidth = 1.5;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + i * 6, y + 4);
+    ctx.lineTo(x + i * 6 - 2, y + 11);
+    ctx.stroke();
+  }
+}
+function drawRiverDecor(ctx, x, y, c, r) {
+  ctx.strokeStyle = "rgba(230,240,248,0.4)";
+  ctx.lineWidth = 1.1;
+  for (let i = 0; i < 2; i++) {
+    const off = (i - 0.5) * 9 + (hash2(c, r, 60 + i) - 0.5) * 3;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y + off);
+    ctx.quadraticCurveTo(x, y + off + 2, x + 10, y + off);
+    ctx.stroke();
+  }
+}
+function drawBridgeDecor(ctx, x, y) {
+  if (state.bridgeDown) {
+    ctx.strokeStyle = "#6d5133";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x - 2, y - 12); ctx.lineTo(x + 5, y - 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 3, y + 12); ctx.lineTo(x + 4, y + 3); ctx.stroke();
+    ctx.strokeStyle = "rgba(230,240,248,0.6)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x + 8, y - 4); ctx.lineTo(x + 9, y + 5); ctx.stroke();
+    return;
+  }
+  // 木橋の橋板（川を上下に渡る向き）
+  ctx.fillStyle = "#8a6d45";
+  ctx.fillRect(x - 6, y - 13, 12, 26);
+  ctx.strokeStyle = "#5d4630";
+  ctx.lineWidth = 1;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y + i * 5 - 2.5);
+    ctx.lineTo(x + 6, y + i * 5 - 2.5);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#4c3823";
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(x - 6, y - 13, 12, 26);
+}
+function drawFortIcon(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y - 8);
+  ctx.fillStyle = "#7d7466";
+  ctx.beginPath();
+  ctx.moveTo(-10, 7); ctx.lineTo(-7, 0); ctx.lineTo(7, 0); ctx.lineTo(10, 7);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#efe9da";
+  ctx.fillRect(-6, -6, 12, 6);
+  ctx.strokeStyle = "rgba(60,50,35,0.6)";
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(-6, -6, 12, 6);
+  ctx.fillStyle = "#4c4438";
+  ctx.beginPath();
+  ctx.moveTo(-9, -6); ctx.lineTo(0, -11); ctx.lineTo(9, -6);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function drawRoads(ctx) {
+  const roadSet = new Set();
+  for (let r = 0; r < SCENARIO.rows; r++)
+    for (let c = 0; c < SCENARIO.cols; c++)
+      if (SCENARIO.map[r][c] === "r") roadSet.add(key(c, r));
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const [w, col] of [[8, "rgba(160,145,105,0.9)"], [5, "#f0e8d2"]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    for (const k of roadSet) {
+      const [c, r] = k.split(",").map(Number);
+      const a = center(c, r);
+      for (const [nc, nr] of neighbors(c, r)) {
+        if (!roadSet.has(key(nc, nr))) continue;
+        if (key(nc, nr) < k) continue;
+        const b = center(nc, nr);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+    }
+    ctx.stroke();
+  }
+}
+
+// ---------- 陣営の紋（本陣カウンター用） ----------
+function drawEmblem(ctx, x, y, side) {
+  ctx.beginPath();
+  ctx.arc(x, y, 6.6, 0, Math.PI * 2);
+  if (side === "sweden") {
+    ctx.fillStyle = "#1d4e89";
+    ctx.fill();
+    ctx.strokeStyle = "#f2c230";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#f2c230";
+    ctx.fillRect(x - 1, y - 4.4, 2, 8.8);
+    ctx.fillRect(x - 4.4, y - 1, 8.8, 2);
+  } else {
+    ctx.fillStyle = "#f2eee2";
+    ctx.fill();
+    ctx.strokeStyle = "#8a2f23";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = "#2a4d8f";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x - 3.5, y - 3.5); ctx.lineTo(x + 3.5, y + 3.5);
+    ctx.moveTo(x + 3.5, y - 3.5); ctx.lineTo(x - 3.5, y + 3.5);
+    ctx.stroke();
+  }
+}
+
+// ---------- ユニットカウンター ----------
+const COUNTER_W = 38, COUNTER_H = 30;
+const TYPE_GLYPH = { mus: "銃", pike: "パイク", cav: "騎", art: "砲", cmd: "長", gen: "将" };
+function drawUnit(ctx, u, now) {
+  let rp = renderPos.get(u.id);
+  if (!rp) {
+    const ctr = center(u.col, u.row);
+    rp = { x: ctr.x, y: ctr.y };
+    renderPos.set(u.id, rp);
+  }
+  const x = rp.x, y = rp.y;
+  const done = state.phase === state.player && u.side === state.player && u.attacked;
+  ctx.save();
+  ctx.globalAlpha = done ? 0.55 : 1;
+  roundRectPath(ctx, x - COUNTER_W / 2 + 2, y - COUNTER_H / 2 + 3, COUNTER_W, COUNTER_H, 4);
+  ctx.fillStyle = "rgba(30,35,45,0.3)";
+  ctx.fill();
+  const grad = ctx.createLinearGradient(x, y - COUNTER_H / 2, x, y + COUNTER_H / 2);
+  if (u.side === "sweden") { grad.addColorStop(0, "#2a63a8"); grad.addColorStop(1, "#1a3f6e"); }
+  else { grad.addColorStop(0, "#3a7048"); grad.addColorStop(1, "#22452b"); }
+  roundRectPath(ctx, x - COUNTER_W / 2, y - COUNTER_H / 2, COUNTER_W, COUNTER_H, 4);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = u.hq ? 2.4 : 1.3;
+  ctx.strokeStyle = u.hq ? "#f2c230" : "#eef0e6";
+  ctx.stroke();
+  if (state.selected === u) {
+    const pad = 3 + Math.sin(now / 220) * 0.8;
+    roundRectPath(ctx, x - COUNTER_W / 2 - pad, y - COUNTER_H / 2 - pad,
+      COUNTER_W + pad * 2, COUNTER_H + pad * 2, 6);
+    ctx.strokeStyle = "#ffdf3a";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+  }
+  if (u.hq) drawEmblem(ctx, x - COUNTER_W / 2 + 8, y - COUNTER_H / 2 + 8, u.side);
+  // 兵種グリフ
+  ctx.fillStyle = "#fff8ea";
+  ctx.font = `bold ${u.type === "pike" ? 8.5 : 10}px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(TYPE_GLYPH[u.type], u.hq ? x + 4 : x, y - 6);
+  // 精鋭マーク
+  if (u.quality === 2 && !u.hq) {
+    ctx.fillStyle = "#ffd94a";
+    ctx.font = "bold 8px sans-serif";
+    ctx.fillText("★", x + COUNTER_W / 2 - 6, y - 9);
+  }
+  // 戦力・移動力
+  ctx.font = "bold 9.5px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillStyle = "rgba(255,248,234,0.95)";
+  ctx.fillText("戦" + u.str, x - COUNTER_W / 2 + 4, y + 8);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(255,248,234,0.75)";
+  ctx.fillText(isInfantry(u) ? (u.form === "line" ? "横" : "縦") : "移" + u.mp,
+    x + COUNTER_W / 2 - 4, y + 8);
+  ctx.textAlign = "center";
+  // 向きマーカー（楔）
+  {
+    const ang = -Math.PI / 3 * u.face;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const tipX = x + ca * (COUNTER_H / 2 + 8), tipY = y + sa * (COUNTER_H / 2 + 8);
+    const bx = x + ca * (COUNTER_H / 2 - 3), by = y + sa * (COUNTER_H / 2 - 3);
+    const px = -sa, py = ca;
+    ctx.beginPath();
+    ctx.moveTo(bx + px * 5.8, by + py * 5.8);
+    ctx.lineTo(tipX, tipY);
+    ctx.lineTo(bx - px * 5.8, by - py * 5.8);
+    ctx.closePath();
+    ctx.fillStyle = "#ffd94a";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(40,32,10,0.85)";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+  // 隊形の乱れ（下端の帯）
+  if ((u.disorderTurns || 0) > 0) {
+    roundRectPath(ctx, x - COUNTER_W / 2 + 2, y + COUNTER_H / 2 - 5, COUNTER_W - 4, 3.4, 1.6);
+    ctx.fillStyle = "rgba(255,130,40,0.85)";
+    ctx.fill();
+  }
+  // ステップロス
+  if (u.str < u.maxStr) {
+    const severity = 1 - u.str / u.maxStr;
+    roundRectPath(ctx, x - COUNTER_W / 2, y - COUNTER_H / 2, COUNTER_W, COUNTER_H, 4);
+    ctx.fillStyle = `rgba(52,48,44,${0.16 + severity * 0.3})`;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(28,20,12,0.6)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - 4, y - COUNTER_H / 2 + 1);
+    ctx.lineTo(x - 1.6, y - 4);
+    ctx.lineTo(x - 3, y + 1);
+    ctx.lineTo(x, y + 6);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---------- 包囲される要塞の煙 ----------
+function drawFortressSmoke(ctx, now) {
+  const ctr = center(SCENARIO.smokeAt.col, SCENARIO.smokeAt.row);
+  const fx0 = ctr.x, fy = ctr.y - 14;
+  for (let i = 0; i < 8; i++) {
+    const age = ((now / 3200) + i / 8) % 1;
+    const sx = fx0 + Math.sin(age * 5 + i * 1.7) * 3 + age * 10;
+    const sy = fy - age * 30;
+    const sr = 2.2 + age * 6;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(100,98,95,${0.28 * (1 - age) * Math.min(1, age * 7)})`;
+    ctx.fill();
+  }
+}
+
+// ---------- 戦闘演出（フラッシュ＋ダイス） ----------
+function drawCombatFx(ctx, now) {
+  const pips = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  for (const f of combatFx) {
+    const age = now - f.t0;
+    if (age < 0 || age > 1400) continue;
+    if (age < 480) {
+      const p = age / 480;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 6 + p * 26, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255,214,90,${0.85 * (1 - p)})`;
+      ctx.lineWidth = 3 * (1 - p) + 0.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 15 * (1 - p) + 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,240,180,${0.35 * (1 - p)})`;
+      ctx.fill();
+    }
+    const pop = age < 130 ? 0.55 + 0.45 * (age / 130) : 1;
+    const fade = age > 1050 ? Math.max(0, 1 - (age - 1050) / 350) : 1;
+    const s = 24 * pop;
+    const dx = f.x - s / 2, dy = f.y - HEX_SIZE - s - 4;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    roundRectPath(ctx, dx, dy, s, s, 5 * pop);
+    ctx.fillStyle = "#fffdf4";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#4a3a20";
+    ctx.stroke();
+    ctx.fillStyle = f.die === 1 ? "#b03a2e" : "#33302a";
+    for (const p of pips[f.die]) {
+      const gx = (p % 3 - 1) * s * 0.26, gy = (Math.floor(p / 3) - 1) * s * 0.26;
+      ctx.beginPath();
+      ctx.arc(f.x + gx, dy + s / 2 + gy, s * 0.085, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// ---------- 吹雪 ----------
+// 風は史実の西（画面の下）から東（画面の上）へ吹く。雪は上へ流れる。
+function ensureSnow(w, h) {
+  if (snowFlakes) return;
+  snowFlakes = [];
+  for (let i = 0; i < 190; i++) {
+    snowFlakes.push({
+      x: Math.random() * w, y: Math.random() * h,
+      r: 1 + Math.random() * 1.9, sp: 130 + Math.random() * 190,
+      drift: 26 + Math.random() * 40, ph: Math.random() * Math.PI * 2
+    });
+  }
+}
+function updateSnow(dt, w, h, now) {
+  ensureSnow(w, h);
+  const s = dt / 1000;
+  for (const d of snowFlakes) {
+    d.y -= d.sp * s;
+    d.x += (Math.sin(now / 500 + d.ph) * 22 + d.drift * 0.3) * s;
+    if (d.y < -6) { d.y = h + 6; d.x = Math.random() * w; }
+    if (d.x > w + 6) { d.x = -6; d.y = Math.random() * h; }
+  }
+}
+function drawSnow(ctx, w, h) {
+  ctx.fillStyle = "rgba(200,214,228,0.13)";
+  ctx.fillRect(0, 0, w, h);
+  if (!snowFlakes) return;
+  ctx.fillStyle = "rgba(250,252,255,0.8)";
+  for (const d of snowFlakes) {
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ---------- 演出の更新とアニメーションループ ----------
+function updateFx(dt, now) {
+  const canvas = document.getElementById("map");
+  const f = 1 - Math.exp(-dt / 85);
+  for (const u of state.units) {
+    if (!onMap(u)) continue;
+    const ctr = center(u.col, u.row);
+    const rp = renderPos.get(u.id);
+    if (!rp) { renderPos.set(u.id, { x: ctr.x, y: ctr.y }); continue; }
+    const dx = ctr.x - rp.x, dy = ctr.y - rp.y;
+    if (Math.hypot(dx, dy) > HEX_SIZE * 4) { rp.x = ctr.x; rp.y = ctr.y; }
+    else { rp.x += dx * f; rp.y += dy * f; }
+  }
+  for (let i = combatFx.length - 1; i >= 0; i--) {
+    if (now - combatFx[i].t0 > 1450) combatFx.splice(i, 1);
+  }
+  const storm = isBlizzard() && state.phase !== "over";
+  if (storm) updateSnow(dt, canvas.width, canvas.height, now);
+  sfx("syncSnow", storm);
+}
+let lastFrameT = 0;
+function animate(t) {
+  const dt = lastFrameT ? Math.min(64, t - lastFrameT) : 16;
+  lastFrameT = t;
+  updateFx(dt, t);
+  draw(t);
+  requestAnimationFrame(animate);
+}
+
+// ---------- 描画本体 ----------
+function draw(now) {
+  if (now === undefined) now = performance.now();
+  const canvas = document.getElementById("map");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(getPaper(W, H), 0, 0);
+  // ワールド描画（地形・ハイライト・ラベル・ユニット・演出）はビュー変換を通す
+  ctx.save();
+  ctx.setTransform(view.k, 0, 0, view.k, view.tx, view.ty);
+  for (let r = 0; r < SCENARIO.rows; r++) {
+    for (let c = 0; c < SCENARIO.cols; c++) {
+      const { x, y } = center(c, r);
+      const t = terrainAt(c, r);
+      hexPath(ctx, x, y, HEX_SIZE - 1);
+      ctx.fillStyle = t.color;
+      ctx.fill();
+      const v = hash2(c, r, 90);
+      hexPath(ctx, x, y, HEX_SIZE - 1);
+      ctx.fillStyle = v > 0.5
+        ? `rgba(255,255,252,${(v - 0.5) * 0.10})`
+        : `rgba(80,90,110,${(0.5 - v) * 0.10})`;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(90,95,100,0.45)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      const ch = SCENARIO.map[r][c];
+      if (ch === "h") drawHillDecor(ctx, x, y, c, r);
+      else if (ch === "w") drawWoodsDecor(ctx, x, y, c, r);
+      else if (ch === "t") drawWorksDecor(ctx, x, y, c, r);
+      else if (ch === "~") drawRiverDecor(ctx, x, y, c, r);
+      else if (ch === "B") drawBridgeDecor(ctx, x, y);
+      else if (ch === "C" || ch === "I") drawFortIcon(ctx, x, y);
+      else if (ch === ".") drawPlainDecor(ctx, x, y, c, r);
+    }
+  }
+  drawRoads(ctx);
+  // 選択中ユニットの正面アーク
+  if (state.selected && state.phase === state.player && onMap(state.selected)) {
+    const u = state.selected;
+    const arcKeys = new Set();
+    const ns = neighbors(u.col, u.row);
+    for (let i = 0; i < ns.length; i++) {
+      if (circDist(i, u.face) <= 1) arcKeys.add(key(ns[i][0], ns[i][1]));
+    }
+    const rng = u.type === "art" ? ART_RANGE : u.type === "mus" ? MUSKET_RANGE : 0;
+    if (rng > 0) {
+      for (let r = 0; r < SCENARIO.rows; r++) {
+        for (let c = 0; c < SCENARIO.cols; c++) {
+          const d = distance(u.col, u.row, c, r);
+          if (d >= 1 && d <= rng && circDist(sectorDir(u.col, u.row, c, r), u.face) <= 1) {
+            arcKeys.add(key(c, r));
+          }
+        }
+      }
+    }
+    for (const k of arcKeys) {
+      const [c, r] = k.split(",").map(Number);
+      const { x, y } = center(c, r);
+      hexPath(ctx, x, y, HEX_SIZE - 2);
+      ctx.fillStyle = "rgba(255,255,255,0.20)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  // 移動可能ヘックス
+  if (state.selected && state.phase === state.player) {
+    for (const [k, entry] of state.reachable.entries()) {
+      const [c, r] = k.split(",").map(Number);
+      const { x, y } = center(c, r);
+      hexPath(ctx, x, y, HEX_SIZE - 2);
+      ctx.fillStyle = entry.turned ? "rgba(255,186,110,0.45)" : "rgba(255,244,196,0.42)";
+      ctx.fill();
+      ctx.strokeStyle = entry.turned ? "rgba(170,95,25,0.9)" : "rgba(150,112,36,0.9)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(130,98,32,0.55)";
+      ctx.fill();
+    }
+  }
+  // 地名
+  ctx.font = "bold 10px 'Hiragino Mincho ProN', 'Yu Mincho', serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  for (const lb of SCENARIO.labels) {
+    const { x, y } = center(lb.col, lb.row);
+    const ty = y + HEX_SIZE - 3;
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = "rgba(246,248,244,0.92)";
+    ctx.strokeText(lb.text, x, ty);
+    ctx.fillStyle = "rgba(40,45,55,0.92)";
+    ctx.fillText(lb.text, x, ty);
+  }
+  // 攻撃可能な敵のハイライト
+  if (state.selected && state.phase === state.player && state.selected.side === state.player && !state.selected.attacked) {
+    for (const u of state.units) {
+      if (!onMap(u) || u.side === state.player) continue;
+      const sel = state.selected;
+      const inRange = sel.type === "art" ? canBombard(sel, u)
+        : distance(sel.col, sel.row, u.col, u.row) === 1 || (sel.type === "mus" && canFire(sel, u));
+      if (!inRange) continue;
+      const { x, y } = center(u.col, u.row);
+      ctx.beginPath();
+      ctx.arc(x, y, HEX_SIZE * 0.52 + Math.sin(now / 200) * 1.8, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(200,40,25,0.85)";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+  }
+  for (const u of state.units) {
+    if (!onMap(u)) continue;
+    drawUnit(ctx, u, now);
+  }
+  drawFortressSmoke(ctx, now);
+  drawCombatFx(ctx, now);
+  ctx.restore();
+  // 枠と吹雪は画面座標で描く（ズームに追随しない）
+  ctx.strokeStyle = "#5d6a7a";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.lineWidth = 1;
+  ctx.strokeRect(10.5, 10.5, W - 21, H - 21);
+  if (isBlizzard() && state.phase !== "over") {
+    drawSnow(ctx, W, H);
+  }
+}
+
+// ---------- 起動 ----------
+function refreshSoundUi() {
+  let on = true;
+  try { if (typeof Snd !== "undefined" && Snd) on = Snd.isOn(); } catch (e) { /* 既定はオン表示 */ }
+  const btn = document.getElementById("sound-toggle");
+  if (btn) btn.textContent = on ? "🔊 音オン" : "🔇 音オフ";
+  const chk = document.getElementById("sound-check");
+  if (chk) chk.checked = on;
+}
+document.getElementById("map").addEventListener("pointerdown", onPointerDown);
+document.getElementById("map").addEventListener("pointermove", onPointerMove);
+document.getElementById("map").addEventListener("pointerup", onPointerUp);
+document.getElementById("map").addEventListener("pointercancel", onPointerCancel);
+document.getElementById("map").addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const p = canvasPoint(ev);
+  zoomAt(p.x, p.y, ev.deltaY < 0 ? 1.12 : 1 / 1.12);
+}, { passive: false });
+document.getElementById("zoom-in").addEventListener("click", () => {
+  const c = document.getElementById("map");
+  zoomAt(c.width / 2, c.height / 2, 1.3);
+});
+document.getElementById("zoom-out").addEventListener("click", () => {
+  const c = document.getElementById("map");
+  zoomAt(c.width / 2, c.height / 2, 1 / 1.3);
+});
+document.getElementById("zoom-fit").addEventListener("click", () => { sfx("tap"); resetView(); });
+document.getElementById("end-phase").addEventListener("click", endPhase);
+document.getElementById("rot-left").addEventListener("click", () => rotateSelected(1));
+document.getElementById("rot-right").addEventListener("click", () => rotateSelected(-1));
+document.getElementById("gapa-toggle").addEventListener("click", toggleGapa);
+document.getElementById("form-toggle").addEventListener("click", formSelected);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "q" || ev.key === "Q") rotateSelected(1);
+  else if (ev.key === "e" || ev.key === "E") rotateSelected(-1);
+  else if (ev.key === "g" || ev.key === "G") toggleGapa();
+  else if (ev.key === "f" || ev.key === "F") formSelected();
+});
+document.getElementById("restart").addEventListener("click", () => { sfx("tap"); initGame(); showUnitInfo(null); kickoff(); });
+document.getElementById("again").addEventListener("click", () => {
+  sfx("tap");
+  document.getElementById("end-overlay").classList.add("hidden");
+  initGame();
+  showUnitInfo(null);
+  kickoff();
+});
+document.getElementById("sound-toggle").addEventListener("click", () => {
+  try {
+    if (typeof Snd !== "undefined" && Snd) { Snd.unlock(); Snd.toggle(); }
+  } catch (e) { /* 音響の失敗は無視する */ }
+  refreshSoundUi();
+  sfx("tap");
+});
+document.getElementById("sound-check").addEventListener("change", (ev) => {
+  try { if (typeof Snd !== "undefined" && Snd) Snd.setOn(ev.target.checked); } catch (e) { /* 音響の失敗は無視する */ }
+  refreshSoundUi();
+});
+document.getElementById("start-game").addEventListener("click", () => {
+  state.player = document.querySelector('input[name="side"]:checked').value;
+  try {
+    if (typeof Snd !== "undefined" && Snd) {
+      const chk = document.getElementById("sound-check");
+      if (chk) Snd.setOn(chk.checked);
+      Snd.unlock();
+    }
+  } catch (e) { /* 音響の失敗は無視する */ }
+  sfx("tap");
+  refreshSoundUi();
+  document.getElementById("start-overlay").style.display = "none";
+  initGame();
+  kickoff();
+});
+refreshSoundUi();
+initGame();
+requestAnimationFrame(animate);
