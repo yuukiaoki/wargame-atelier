@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>グルンワルト 1410 — ヘックスウォーゲーム試作</title>
+<link rel="stylesheet" href="css/style.css?v=20261129-1">
+</head>
+<body>
+<header>
+  <h1>グルンワルト 1410</h1>
+  <div id="status-bar">
+    <span id="turn-info">ターン 1 / 10</span>
+    <span id="phase-info">連合軍フェイズ</span>
+    <span id="mode-info"></span>
+    <span id="reserve-info"></span>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <canvas id="map" width="1000" height="700"></canvas>
+  </div>
+  <aside id="panel">
+    <section id="unit-info">
+      <h2>ユニット情報</h2>
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>自軍ユニットを選ぶと移動できるヘックスが光ります。敵に隣接していれば、その敵をタップして攻撃できます（砲兵隊は2ヘックス先の敵をタップして砲撃）。</p>
+    </section>
+    <section id="controls">
+      <button id="end-phase" type="button">フェイズ終了</button>
+      <button id="release-reserve" type="button">予備隊投入</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+    <section id="legend">
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地</li>
+        <li><span class="sw road"></span>街道</li>
+        <li><span class="sw hill"></span>丘陵</li>
+        <li><span class="sw woods"></span>森</li>
+        <li><span class="sw village"></span>村</li>
+        <li><span class="sw lake"></span>湖（通行不可）</li>
+      </ul>
+      <p class="note">丘陵・森・村は防御側に戦力+1。街道は移動コスト最小。湖には入れず、退却先にもなりません。</p>
+    </section>
+    <section id="log-wrap">
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <h2>グルンワルト 1410 — 試作版</h2>
+    <p>1410年7月15日、ポーランド北部。総長ウルリヒ・フォン・ユンギンゲン率いるドイツ騎士団軍（北）と、ヴワディスワフ2世ヤギェウォ王とヴィータウタス大公のポーランド・リトアニア連合軍（南）が、グルンワルトとタンネンベルクの間の野で対峙した。中世ヨーロッパ最大級の会戦です。</p>
+    <p><strong>目的</strong>：敵の総司令官ユニット（総長ユンギンゲン予備隊／ヤギェウォ王本隊）を壊滅させれば即時勝利。10ターン終了時は、壊滅させた敵戦力と敵地の村（タンネンベルク／グルンワルト）の占領による勝利点で判定します。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
+    <h3>指揮する軍</h3>
+    <label><input type="radio" name="side" value="allied" checked> ポーランド・リトアニア連合軍でプレイ — 数で勝る。リトアニア軍の退却と再集結を活かし、騎士団の前線を崩して総長を討て</label>
+    <label><input type="radio" name="side" value="teuton"> ドイツ騎士団軍でプレイ — 質と地形で対抗する。総長予備隊は未投入で始まる。投入の時機（第2ターン以降は任意、条件により自動投入）を見極め、投入ターンの突撃ボーナスで王を討て</label>
+    <h3>史観モード（論点の両論をルール化）</h3>
+    <label><input type="radio" name="mode" value="feigned" checked> 偽装退却説モード — リトアニア軍の退却は計画的だったとする説。リトアニア軍は退却が1ヘックス長く、敵から離れると再集結して戦力が回復する（ヴィータウタス戦死で再集結は止まる）</label>
+    <label><input type="radio" name="mode" value="rout"> 潰走説モード — リトアニア軍は本当に潰走し、苦労して再集結したとする説。回避退却も再集結による回復もない（連合軍には厳しいモード）</label>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261129-1"></script>
+<script src="js/sound.js?v=20261129-1"></script>
+<script src="js/game.js?v=20261129-1"></script>
+</body>
+</html>

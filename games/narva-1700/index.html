@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ナルヴァ 1700 — ヘックスウォーゲーム</title>
+<link rel="stylesheet" href="css/style.css?v=20261129-1">
+</head>
+<body>
+<header>
+  <h1>ナルヴァ 1700</h1>
+  <div id="status-bar">
+    <span id="turn-info">ターン 1 / 8</span>
+    <span id="phase-info">スウェーデン軍フェイズ</span>
+    <span id="weather-info"></span>
+    <span id="morale-info"></span>
+    <span id="bridge-info"></span>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <canvas id="map" width="940" height="580"></canvas>
+  </div>
+  <aside id="panel">
+    <section id="unit-info">
+      <h2>ユニット情報</h2>
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>自軍ユニットを選ぶと移動できるヘックスが光ります。敵に隣接していれば、その敵をタップして攻撃できます。砲兵は射程3以内の敵をタップして砲撃します。</p>
+    </section>
+    <section id="controls">
+      <button id="end-phase" type="button">フェイズ終了</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+    <section id="legend">
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地（雪原）</li>
+        <li><span class="sw road"></span>街道</li>
+        <li><span class="sw hill"></span>丘陵</li>
+        <li><span class="sw woods"></span>林</li>
+        <li><span class="sw works"></span>築城線（防御+2）</li>
+        <li><span class="sw fort"></span>要塞（進入不可）</li>
+        <li><span class="sw river"></span>ナロヴァ川（進入不可）</li>
+        <li><span class="sw bridge"></span>カンペルホルム橋</li>
+      </ul>
+      <p class="note">丘陵・林は防御側に戦力+1、築城線は+2。街道は移動コスト最小。橋はロシア軍の退路で、1ターンに2ユニットまで渡って脱出できます。</p>
+    </section>
+    <section id="log-wrap">
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <h2>ナルヴァ 1700</h2>
+    <p>1700年11月19日（スウェーデン暦／グレゴリオ暦11月30日）。大北方戦争の初戦。18歳のカール12世率いるスウェーデンの救援軍（約8千〜1万）は、ナルヴァを包囲するロシア軍（約3万5千〜4万、ド・クロワ指揮）の環状築城線に、吹雪の中から強襲をかけた。</p>
+    <p><strong>目的</strong>：スウェーデン軍は築城線を突破し、ロシア軍を崩壊させて包囲を解く。ロシア軍は線を守り切り、強襲を撃退する。ロシア軍の損害が蓄積すると「総崩れ」が始まり、兵は北のカンペルホルム橋へ殺到する。橋を渡れるのは1ターンに2ユニットまでで、殺到しすぎると橋が落ちることもある。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
+    <h3>指揮する軍</h3>
+    <label><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 数で劣る救援軍を指揮し、束柴を抱えた歩兵の突撃で築城線を破る。第2ターンからの吹雪は味方する</label>
+    <label><input type="radio" name="side" value="russia"> ロシア軍でプレイ — 築城線と大砲と数で強襲を迎え撃つ。吹雪の中、線が破られれば退路は橋ひとつ。崩壊を防ぎ、損害を抑えよ</label>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音・風音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261129-1"></script>
+<script src="js/sound.js?v=20261129-1"></script>
+<script src="js/game.js?v=20261129-1"></script>
+</body>
+</html>

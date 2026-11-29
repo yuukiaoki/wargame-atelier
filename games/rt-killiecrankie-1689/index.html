@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>キリークランキー 1689 — リアルタイム戦術 試作</title>
+<link rel="stylesheet" href="css/style.css?v=20261129-1">
+</head>
+<body>
+<header>
+  <h1>キリークランキー 1689</h1>
+  <div id="status-bar">
+    <span id="clock-info">時刻 --:--</span>
+    <span id="jac-info">ジャコバイト軍</span>
+    <span id="gov-info">政府軍</span>
+    <span id="speed-info">速度 ×1</span>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <canvas id="map" width="1200" height="760"></canvas>
+    <div id="time-controls">
+      <button type="button" class="spd" data-speed="0">⏸ ポーズ</button>
+      <button type="button" class="spd" data-speed="0.5">×0.5</button>
+      <button type="button" class="spd active" data-speed="1">×1</button>
+      <button type="button" class="spd" data-speed="2">×2</button>
+      <button type="button" class="spd" data-speed="4">×4</button>
+      <span class="note">スペースキーでもポーズ切替。キーの 1〜4 で速度変更。</span>
+    </div>
+  </div>
+  <aside id="panel">
+    <section id="unit-info">
+      <h2>ユニット情報</h2>
+      <p id="unit-detail">自軍ユニットをクリックで選択（ドラッグで範囲選択）。地面をクリック＝移動、敵をクリック＝攻撃。右ドラッグで到着時の向きを指定できます。スペースキーでポーズ。</p>
+    </section>
+    <section id="orders">
+      <h2>命令</h2>
+      <div id="controls">
+        <button id="btn-charge" type="button">⚔ 突撃</button>
+        <button id="btn-fire" type="button">射撃待て／開始</button>
+        <button id="btn-face" type="button">向き指定</button>
+        <button id="btn-hold" type="button">停止</button>
+        <button id="btn-fallback" type="button">後退</button>
+        <button id="btn-clear" type="button">選択解除</button>
+      </div>
+      <p class="note">突撃：選択ユニットが最寄りの敵へ駆け足で突撃します（ハイランダーは突撃時に銃を投げ捨て、以後は射撃が弱くなります）。向き指定：押してから地面をクリックすると、選択ユニットがその方向を向きます。</p>
+    </section>
+    <section id="legend">
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw hill"></span>丘陵（高所からの突撃は勢いが増す）</li>
+        <li><span class="sw plain"></span>平地</li>
+        <li><span class="sw woods"></span>林（移動が遅く、射撃を遮る）</li>
+        <li><span class="sw pass"></span>隘路と道</li>
+        <li><span class="sw crag"></span>岩壁（通行不可）</li>
+        <li><span class="sw river"></span>ギャリー川（通行不可）</li>
+      </ul>
+      <p class="note">赤い破線の円は政府軍の退路「隘路出口」。ユニットの上のバーは残存兵力、下の青バーは士気です。</p>
+    </section>
+    <section id="log-wrap">
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+    <section id="sys-controls">
+      <button id="restart" type="button">最初から</button>
+    </section>
+  </aside>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <h2>キリークランキー 1689 — リアルタイム戦術 試作</h2>
+    <p>1689年7月27日夕刻、スコットランド高地。ダンディー子爵グラハム率いるジャコバイト軍（ハイランダー約2,500）は、キリークランキーの隘路を抜けてきたマッケイ将軍の政府軍（約3,600）を丘の上から見下ろしている。日が傾いたとき、ハイランダーたちは一斉射撃の後に剣を抜き、丘を駆け下りた。</p>
+    <p><strong>これはターン制ではなく、時間が流れ続けるリアルタイム戦術（RTT）の試作です。</strong>いつでもポーズして命令を出せます（スペースキー）。</p>
+    <p><strong>勝敗</strong>：敵軍の戦力（潰走・壊滅を除く残存）の62%を失わせればその軍の崩壊で決着。25分（日没）で決着がつかなければ、隘路の保持と残存戦力で判定します。</p>
+    <h3>指揮する軍</h3>
+    <label><input type="radio" name="side" value="jac" checked> ジャコバイト軍 — 丘の上から一斉射撃と突撃で政府軍を叩く。数は劣るが白兵戦と士気で勝る</label>
+    <label><input type="radio" name="side" value="gov"> 政府軍 — 平地に戦列を敷き、斉射で突撃を迎え撃つ。数は勝るが新兵が多く士気は脆い。突撃を受けた直後は銃剣の装着が間に合わない</label>
+    <h3>操作</h3>
+    <p class="note">クリック／ドラッグで選択、地面クリックで移動、敵クリックで攻撃、右クリックでも命令、右ドラッグで到着時の向き指定。「突撃」ボタン（キー C）で駆け足突撃。速度は ×0.5〜×4 とポーズを切替可能。PC前提の操作系ですが、タップでも基本操作はできます。</p>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と割り切りは README／RULEBOOK の設計ノートに記載。ユニット編成・兵力はゲーム上の抽象化です。</p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261129-1"></script>
+<script src="js/sim.js?v=20261129-1"></script>
+<script src="js/ai.js?v=20261129-1"></script>
+<script src="js/sound.js?v=20261129-1"></script>
+<script src="js/game.js?v=20261129-1"></script>
+</body>
+</html>

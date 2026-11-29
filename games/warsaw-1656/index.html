@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ワルシャワ 1656 — ヘックスウォーゲーム</title>
+<link rel="stylesheet" href="css/style.css?v=20261129-1">
+</head>
+<body>
+<header>
+  <h1>ワルシャワ 1656</h1>
+  <div id="status-bar">
+    <span id="turn-info">ターン 1 / 6</span>
+    <span id="phase-info">連合軍フェイズ</span>
+    <span id="event-info"></span>
+    <span id="score-info"></span>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <canvas id="map" width="940" height="620"></canvas>
+  </div>
+  <aside id="panel">
+    <section id="unit-info">
+      <h2>ユニット情報</h2>
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>自軍ユニットを選ぶと移動できるヘックスが光ります。敵に隣接（砲兵は距離2以内）していれば、その敵をタップして攻撃できます。</p>
+    </section>
+    <section id="controls">
+      <button id="end-phase" type="button">フェイズ終了</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+    <section id="legend">
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地</li>
+        <li><span class="sw river"></span>ヴィスワ川（進入不可）</li>
+        <li><span class="sw bridge"></span>橋（川を渡れる唯一の場所）</li>
+        <li><span class="sw town"></span>プラガ・村・ワルシャワ</li>
+        <li><span class="sw hill"></span>丘陵</li>
+        <li><span class="sw woods"></span>森</li>
+        <li><span class="sw marsh"></span>湿地</li>
+        <li><span class="sw sand"></span>砂地</li>
+      </ul>
+      <p class="note">橋・町・村・丘陵・森・湿地は防御側に戦力+1。ワルシャワ（西岸）はポーランド軍だけが入れて、入ると盤外へ脱出します。</p>
+    </section>
+    <section id="log-wrap">
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <h2>ワルシャワ 1656 — 北方戦争の大会戦</h2>
+    <p>1656年7月28〜30日（新暦）。カール10世グスタフとブランデンブルク選帝侯フリードリヒ・ヴィルヘルムの連合軍（約1万8千）は、ワルシャワを奪還したヤン2世カジミェシュのポーランド・リトアニア軍（約4万、タタール騎兵を含む）と、ヴィスワ川東岸プラガの前で3日間にわたって戦った。</p>
+    <p><strong>目的</strong>：連合軍はヤン2世本陣を壊滅させるか、最終VPで大きく上回れば勝利。ポーランド軍はカール10世本隊を壊滅させるか、プラガと橋を守ってVPで上回れば勝利。ヤン2世は危なくなれば橋を渡ってワルシャワへ脱出できる（その場合は連合軍にVP+3）。全6ターン（3日間）。</p>
+    <h3>指揮する軍</h3>
+    <label><input type="radio" name="side" value="allies" checked> 連合軍でプレイ — スウェーデン＝ブランデンブルク。数は劣るが、歩兵の規律と砲兵の火力、第3日の総攻撃が武器</label>
+    <label><input type="radio" name="side" value="poland"> ポーランド軍でプレイ — フサリアの突撃とタタールの側面機動で数に勝る軍を操り、プラガと橋を守る</label>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261129-1"></script>
+<script src="js/sound.js?v=20261129-1"></script>
+<script src="js/game.js?v=20261129-1"></script>
+</body>
+</html>

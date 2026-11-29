@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ポワティエ 1356 — ヘックスウォーゲーム</title>
+<link rel="stylesheet" href="css/style.css?v=20261129-1">
+</head>
+<body>
+<header>
+  <h1>ポワティエ 1356</h1>
+  <div id="status-bar">
+    <span id="turn-info">ターン 1 / 9</span>
+    <span id="phase-info">仏軍フェイズ</span>
+    <span id="wave-info"></span>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <canvas id="map" width="920" height="640"></canvas>
+  </div>
+  <aside id="panel">
+    <section id="unit-info">
+      <h2>ユニット情報</h2>
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>自軍ユニットを選ぶと移動できるヘックスが光ります。敵に隣接していれば、その敵をタップして攻撃できます。長弓兵は2ヘックス先の敵（オレンジの輪）をタップして射撃できます。</p>
+    </section>
+    <section id="controls">
+      <button id="end-phase" type="button">フェイズ終了</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+    <section id="legend">
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地</li>
+        <li><span class="sw road"></span>道路</li>
+        <li><span class="sw hill"></span>丘</li>
+        <li><span class="sw woods"></span>林</li>
+        <li><span class="sw vineyard"></span>ブドウ畑</li>
+        <li><span class="sw hedge"></span>生垣</li>
+        <li><span class="sw marsh"></span>湿地</li>
+      </ul>
+      <p class="note">生垣は防御側に戦力+2、丘・林・ブドウ畑は+1。生垣と湿地は移動が重く、道路だけが生垣を安く抜けられる隘路です。長弓の射撃は騎乗の敵に当たりやすく（射撃力+1）、射撃だけでは敵は壊滅しません。</p>
+    </section>
+    <section id="log-wrap">
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <h2>ポワティエ 1356</h2>
+    <p>1356年9月19日。シェヴォシェ（騎行略奪遠征）から引き揚げる黒太子エドワードの軍を、フランス王ジャン2世の大軍がポワティエ南方で捕捉した。英軍は丘の上に生垣を前にして布陣し、仏軍は戦列を重ねて波状に攻撃する。史実では、キャプタル・ド・ビュシュの側面奇襲と国王ジャン2世の捕獲で決着した。</p>
+    <p><strong>目的</strong>：英軍は国王ジャン2世の本隊を壊滅（＝捕獲）すれば即時勝利し、9ターン守り切っても損害差で勝敗を判定します。仏軍は黒太子本隊を壊滅させるか、英軍に大損害を与えて戦場を制すれば勝利です。仏軍の戦列は第1ターン（元帥隊）、第2ターン（第1戦列）、第4ターン（第2戦列）、第6ターン（第3戦列＝国王）に順次到着します。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
+    <h3>指揮する軍</h3>
+    <label><input type="radio" name="side" value="eng" checked> 英軍でプレイ — 黒太子となり、生垣と長弓で仏軍の波状攻撃を迎え撃つ。終盤はキャプタルの側面奇襲で国王を狙う</label>
+    <label><input type="radio" name="side" value="fra"> 仏軍でプレイ — ジャン2世となり、戦列を順に投入して生垣の隘路を突破する。国王自身が捕らえられれば敗北</label>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261129-1"></script>
+<script src="js/sound.js?v=20261129-1"></script>
+<script src="js/game.js?v=20261129-1"></script>
+</body>
+</html>

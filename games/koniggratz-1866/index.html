@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ケーニヒグレーツ 1866 — ヘックスウォーゲーム試作</title>
+<link rel="stylesheet" href="css/style.css?v=20261129-1">
+</head>
+<body>
+<header>
+  <h1>ケーニヒグレーツ 1866</h1>
+  <div id="status-bar">
+    <span id="turn-info">ターン 1 / 12</span>
+    <span id="phase-info">プロイセン軍フェイズ</span>
+    <span id="weather-info"></span>
+    <span id="alarm-info"></span>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <canvas id="map" width="1090" height="650"></canvas>
+  </div>
+  <aside id="panel">
+    <section id="unit-info">
+      <h2>ユニット情報</h2>
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>自軍ユニットを選ぶと移動できるヘックスが光ります。歩兵・騎兵は隣接する敵をタップして攻撃、砲兵は射程2以内の敵をタップして砲撃できます（砲兵は移動したターンは撃てません）。</p>
+    </section>
+    <section id="controls">
+      <button id="end-phase" type="button">フェイズ終了</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+    <section id="legend">
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地</li>
+        <li><span class="sw road"></span>街道</li>
+        <li><span class="sw hill"></span>高地</li>
+        <li><span class="sw woods"></span>森</li>
+        <li><span class="sw village"></span>村落</li>
+        <li><span class="sw stream"></span>川（ビストリッツ川など）</li>
+        <li><span class="sw bridge"></span>橋（エルベ川）— 墺軍の離脱口</li>
+        <li><span class="sw fortress"></span>要塞 — 墺軍の離脱口</li>
+        <li><span class="sw elbe"></span>エルベ川（進入不可）</li>
+      </ul>
+      <p class="note">高地・森・村落は防御側に戦力+1、要塞は+2。川は移動コスト4。★印は目標ヘックス（フルム高地4点、リパ高地2点、スヴィエプの森1点）。</p>
+    </section>
+    <section id="log-wrap">
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <h2>ケーニヒグレーツ 1866 — 試作版</h2>
+    <p>1866年7月3日、普墺戦争の決戦。プロイセン第1軍（フリードリヒ・カール王子）とエルベ軍はビストリッツ川の線でオーストリア北軍（ベネデク）を正面から拘束し、皇太子フリードリヒの第2軍が北東から到着して右翼のフルム高地を衝く。墺軍は砲兵に優れ、プロイセン軍は針発銃（ドライゼ銃）の射撃速度に優れる。全12ターン（1ターン≒1時間、日没まで）。</p>
+    <p><strong>目的</strong>：プロイセン軍はフルム高地（★）を奪い、墺軍を崩壊させること。オーストリア軍は高地を守り、軍を保つこと。危うくなればエルベ川の橋とケーニヒグレーツ要塞から離脱して戦力を保全できます。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
+    <h3>指揮する軍</h3>
+    <label><input type="radio" name="side" value="prussia" checked> プロイセン軍でプレイ — 第1軍とエルベ軍で墺軍を拘束し、第2軍の到着で決着をつける</label>
+    <label><input type="radio" name="side" value="austria"> オーストリア軍でプレイ — 高地と砲兵で迎え撃ち、フルムを守る。総退却の局面では離脱して軍を保つ</label>
+    <h3>第2軍の到着</h3>
+    <label><input type="radio" name="arrival" value="historical" checked> 史実どおり — 先鋒（近衛・第6軍団）は12時台、後続は13時台・14時台。ただし各集団ごとに行軍ダイスを振り、泥濘で1時間遅れたり、強行軍で1時間早まったりする</label>
+    <label><input type="radio" name="arrival" value="early"> 早期到着 — 全集団が1時間早く着く（モルトケの期待どおりの展開）</label>
+    <label><input type="radio" name="arrival" value="late"> 遅延 — 全集団が1時間遅れる（第1軍は夕方まで孤立に近い戦いを強いられる）</label>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と設計の考え方は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261129-1"></script>
+<script src="js/sound.js?v=20261129-1"></script>
+<script src="js/game.js?v=20261129-1"></script>
+</body>
+</html>

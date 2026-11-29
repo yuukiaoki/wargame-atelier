@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>クリッソウ 1702 — ヘックスウォーゲーム</title>
+<link rel="stylesheet" href="css/style.css?v=20261129-1">
+</head>
+<body>
+<header>
+  <h1>クリッソウ 1702</h1>
+  <div id="status-bar">
+    <span id="turn-info">ターン 1 / 8</span>
+    <span id="phase-info">スウェーデン軍フェイズ</span>
+    <span id="wing-info"></span>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <canvas id="map" width="920" height="640"></canvas>
+  </div>
+  <aside id="panel">
+    <section id="unit-info">
+      <h2>ユニット情報</h2>
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>自軍ユニットを選ぶと移動できるヘックスが光ります。敵に隣接していれば、その敵をタップして攻撃できます。砲兵は射程内の敵をタップすると砲撃します。</p>
+    </section>
+    <section id="controls">
+      <button id="end-phase" type="button">フェイズ終了</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+    <section id="legend">
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地</li>
+        <li><span class="sw road"></span>街道（土手道）</li>
+        <li><span class="sw hill"></span>高地</li>
+        <li><span class="sw woods"></span>森</li>
+        <li><span class="sw marsh"></span>湿地</li>
+        <li><span class="sw village"></span>村落</li>
+      </ul>
+      <p class="note">高地・森・村落は防御側に戦力+1。湿地は移動コストが大きく（歩兵4／騎兵6）、防御ボーナスなし。街道は移動コスト最小で、湿地を貫く土手道にもなっている。</p>
+    </section>
+    <section id="log-wrap">
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <h2>クリッソウ 1702 — 大北方戦争</h2>
+    <p>1702年7月8日（スウェーデン暦、グレゴリオ暦7月19日）、ポーランドのクリッソウ近郊。カール12世率いるスウェーデン軍（約1万2千）は、ニダ川支流の湿地の谷を前に、高地に布陣するアウグスト2世のザクセン＝ポーランド連合軍（約2万4千）に挑む。砲は連合軍の約50門に対し、スウェーデン軍はわずか4門。ルボミルスキのポーランド騎兵はまだ戦場に到着していない。</p>
+    <p><strong>目的</strong>：スウェーデン軍は8ターン以内にアウグスト2世本陣を壊滅させるか、連合軍9隊を失わせれば勝利。連合軍は本陣を守り切るか、カール12世本隊を壊滅させるか、スウェーデン軍7隊を失わせれば勝利。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
+    <h3>指揮する軍</h3>
+    <label><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 湿地を越えて高地を仰攻する。歩兵の突撃（攻撃+1）で砲の劣勢を覆せ</label>
+    <label><input type="radio" name="side" value="allied"> 連合軍でプレイ — 高地と砲兵（射程3）を活かして強襲を跳ね返せ。第3ターンにポーランド騎兵が西から参戦するが、損害を受けると潰走することがある</label>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261129-1"></script>
+<script src="js/sound.js?v=20261129-1"></script>
+<script src="js/game.js?v=20261129-1"></script>
+</body>
+</html>
