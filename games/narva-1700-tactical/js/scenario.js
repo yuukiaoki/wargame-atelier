@@ -2,8 +2,9 @@
 // 1ヘックス = 1中隊、1ヘックス = 50m。盤面 24×34（約1.2km × 1.7km）。
 // 地図は90度回転して表示する: 画面の上方向 = 史実の東（ナロヴァ川方向）。
 // スウェーデン軍は下端（南端=史実の西）に展開し、上方向へ前進する。
-// 向き face: 0=右 1=上 2=左上 3=左 4=左下 5=下（画面基準）。
-// スウェーデン軍は face 1（上）、ロシア軍は face 4（左下）を初期向きとする。
+// 向き face: ヘックスの頂点方向を指す軸で、0=右上 1=上 2=左上 3=左下 4=下
+// 5=右下（画面基準）。正面は軸の両側にある2ヘックス（正面ペア）。
+// スウェーデン軍は face 1（上）、ロシア軍は face 4（下）を初期向きとする。
 //
 // 編成の典拠（要約。詳細は README.md）:
 // - スウェーデン大隊: 中隊は銃兵84・パイク兵48・擲弾兵12（約150名）でパイクは
@@ -22,7 +23,7 @@ const SCENARIO = {
   subtitle: "1700年11月30日 — 中隊級で描くカール12世の突撃",
   cols: 24,
   rows: 34,
-  maxTurns: 20,
+  maxTurns: 30,
   blizzardFrom: 3, // このターン以降、両軍とも吹雪（射撃-1・視界制限）
   // 地図（行0=上端=史実の東岸側）。.:平地 r:街道 h:丘 w:森 t:築城/攻城土塁
   // C:要塞 ~:ナロヴァ川 B:カンペルホルム橋 I:イヴァンゴロド
@@ -88,6 +89,7 @@ const SCENARIO = {
         str: o.str != null ? o.str : baseStr[type],
         face: o.face != null ? o.face : (side === "sweden" ? 1 : 4),
         bn: o.bn || null,
+        bnName: o.bnName || null,
         form: "line",
         quality: o.quality != null ? o.quality : 1,
         guard: !!o.guard,
@@ -186,7 +188,7 @@ const SCENARIO = {
 // 地形定義: cost は移動コスト（MP制、平地=2を基準に2倍スケール）, def は防御側の戦力ボーナス
 const TERRAIN = {
   ".": { name: "平地（雪原）", cost: 2, def: 0, color: "#dde0d2" },
-  "r": { name: "街道", cost: 1, def: 0, color: "#e9e1c6" },
+  "r": { name: "街道", cost: 2, def: 0, color: "#e9e1c6" },
   "h": { name: "丘陵", cost: 3, def: 1, color: "#b3a888" },
   "w": { name: "林", cost: 3, def: 1, color: "#66805f" },
   "t": { name: "築城線・土塁", cost: 4, def: 2, color: "#a8905f" },
