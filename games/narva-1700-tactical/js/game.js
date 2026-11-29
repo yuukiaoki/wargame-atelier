@@ -499,7 +499,7 @@ if (!u || state.phase!== state.player || state.busy || u.side!== state.player) r
 if (!onMap(u)) return;
 if (toggleForm(u)) {
 sfx("tap");
-// スウェーデン軍ユニットの隊形変更では号令を読み上げる（音声合成）。
+// スウェーデン軍ユニットの隊形変更では号令（男性の声の音声ファイル）を鳴らす。
 // この関数はプレイヤー操作専用で、AI の隊形変更（aiSetForm）は通らない。
 if (u.side === "sweden") sfx("order", u.form);
 log(`　${u.name} は隊形を${u.form === "line"? "横隊": "縦隊"}に変えた。`);
@@ -693,7 +693,10 @@ return has? 1: 0;
 function resolveGapa(attacker, defender) {
 const aspect = attackAspect(attacker, defender);
 log(`🐎 ${sideLabel(attacker.side)}・${attacker.name} がゴーポー突撃を宣言（→ ${defender.name}）。斉射を控えて一気に接近する。`);
-sfx("warCry");
+// 宣言の叫び：プレイヤー（人間）のスウェーデン軍が宣言したときだけ、
+// 実声の「GÅ PÅ!」クリップを鳴らす。AI の宣言では鳴らさない。
+// 合成の warCry は騎兵突撃用に残してある（宣言からは外した）。
+if (attacker.side === state.player) sfx("gapa");
 attacker.attacked = true;
 attacker.disorderTurns = 2; // 反動: 隊形の乱れ
 // 1) 守備側の迎撃射撃（銃兵中隊のみ。背面からは撃てない、側面からは弱まる）
@@ -886,7 +889,10 @@ const title = winner === "draw"? baseTitle:
 document.getElementById("end-title").textContent = title;
 document.getElementById("end-text").textContent = text;
 document.getElementById("end-overlay").classList.remove("hidden");
-sfx(winner === state.player? "win": "lose");
+// 終了の軍楽：勝者の軍の行進曲を1回流す（勝敗ジングルの代わり）。
+// 引き分けでは軍楽は流さず、従来どおりの敗北ジングルのみ。
+if (winner === "draw") sfx("lose");
+else sfx("music", winner);
 log(`■ ${baseTitle}：${text}`);
 updateStatus();
 draw();
@@ -2475,6 +2481,19 @@ function refreshSoundUi() {
   if (btn) btn.textContent = on ? "🔊 音オン" : "🔇 音オフ";
   const chk = document.getElementById("sound-check");
   if (chk) chk.checked = on;
+  // 音量ボタンと開始画面の音量ラジオを、現在の音量段階に合わせる
+  try {
+    if (typeof Snd !== "undefined" && Snd && Snd.volumeName) {
+      const vb = document.getElementById("volume-btn");
+      if (vb) vb.textContent = "🔉 音量：" + Snd.volumeName();
+      if (typeof document.querySelectorAll === "function" && Snd.volumeIndex) {
+        const idx = Snd.volumeIndex();
+        document.querySelectorAll('input[name="volume"]').forEach((el) => {
+          el.checked = parseInt(el.value, 10) === idx;
+        });
+      }
+    }
+  } catch (e) { /* 音量UIの同期失敗は無視する */ }
 }
 document.getElementById("map").addEventListener("pointerdown", onPointerDown);
 document.getElementById("map").addEventListener("pointermove", onPointerMove);
@@ -2486,10 +2505,12 @@ document.getElementById("map").addEventListener("wheel", (ev) => {
   zoomAt(p.x, p.y, ev.deltaY < 0 ? 1.12 : 1 / 1.12);
 }, { passive: false });
 document.getElementById("zoom-in").addEventListener("click", () => {
+  sfx("click");
   const c = document.getElementById("map");
   zoomAt(c.width / 2, c.height / 2, 1.3);
 });
 document.getElementById("zoom-out").addEventListener("click", () => {
+  sfx("click");
   const c = document.getElementById("map");
   zoomAt(c.width / 2, c.height / 2, 1 / 1.3);
 });
@@ -2524,6 +2545,23 @@ document.getElementById("sound-check").addEventListener("change", (ev) => {
   try { if (typeof Snd !== "undefined" && Snd) Snd.setOn(ev.target.checked); } catch (e) { /* 音響の失敗は無視する */ }
   refreshSoundUi();
 });
+document.getElementById("volume-btn").addEventListener("click", () => {
+  try {
+    if (typeof Snd !== "undefined" && Snd) { Snd.unlock(); Snd.cycleVolume(); }
+  } catch (e) { /* 音響の失敗は無視する */ }
+  refreshSoundUi();
+  sfx("click"); // 新しい音量で軽く鳴らし、目安にする
+});
+try {
+  if (typeof document.querySelectorAll === "function") {
+    document.querySelectorAll('input[name="volume"]').forEach((el) => {
+      el.addEventListener("change", (ev) => {
+        try { if (typeof Snd !== "undefined" && Snd) Snd.setVolume(parseInt(ev.target.value, 10)); } catch (e) { /* 音響の失敗は無視する */ }
+        refreshSoundUi();
+      });
+    });
+  }
+} catch (e) { /* 音量UIが無くても続行 */ }
 document.getElementById("start-game").addEventListener("click", () => {
   state.player = document.querySelector('input[name="side"]:checked').value;
   const crEl = document.querySelector('input[name="cmdrange"]:checked');
@@ -2536,6 +2574,9 @@ document.getElementById("start-game").addEventListener("click", () => {
     }
   } catch (e) { /* 音響の失敗は無視する */ }
   sfx("tap");
+  // 開始の軍楽：プレイヤーの軍の行進曲を1回流す（スウェーデンが先手の
+  // ため、ロシアを選んだ場合のみロシアの曲。それ以外はスウェーデン）。
+  sfx("music", state.player === "russia"? "russia": "sweden");
   refreshSoundUi();
   document.getElementById("start-overlay").style.display = "none";
   initGame();

@@ -1,8 +1,10 @@
 // ナルヴァ 1700 — 効果音エンジン
 // 効果音は Web Audio API で手続き的に合成する（音声ファイルは使わない）。
-// 例外は号令のみ：スウェーデン語・男性の声で事前生成した小さな音声
-// ファイル（audio/order-*.mp3）を再生する。端末の音声合成に依存しない
-// ため、どの端末でも同じ男性の声で鳴る。
+// 例外は声と軍楽：号令とゴーポー宣言の叫びは、スウェーデン語・男性の声で
+// 事前生成した小さな音声ファイル（audio/order-*.mp3）を再生し、対戦の
+// 開始・終了には両軍の行進曲（audio/music-*.mp3、ファイフ＋ドラムの
+// 合成で書き出した様式作）を流す。プレイ中の BGM ループにはしない。
+// 端末の音声合成に依存しないため、どの端末でも同じ男性の声で鳴る。
 // 方針:
 // - AudioContext は最初のユーザー操作（pointerdown／開始ボタン）で生成・resume する。
 // - 音が出なくてもゲームが止まらないよう、全処理を try/catch で防御する。
@@ -26,6 +28,25 @@
 
   var MASTER_VOL = 0.85; // スマホのスピーカーでも聞き取れる水準に（2026-11-24 引き上げ）
 
+  // ---------- 音量（3段階） ----------
+  // プレイヤーが変えられるマスター音量。合成音（マスターゲイン）と
+  // 声の音声ファイル（Audio 要素の volume）の両方に、同じ倍率を反映する。
+  // 初期値は「中」（倍率0.6。号令が大きすぎるとの指摘を受けた調整値）。
+  // 設定は localStorage に保存し、保存できない環境ではその回限りで効く。
+  var VOL_KEY = "narva1700tactical.volume";
+  var VOL_STEPS = [0.3, 0.6, 1.0];
+  var VOL_NAMES = ["小", "中", "大"];
+  var volIdx = 1; // 既定は「中」
+  try {
+    var vsaved = localStorage.getItem(VOL_KEY);
+    if (vsaved !== null) {
+      var vi = parseInt(vsaved, 10);
+      if (vi >= 0 && vi < VOL_STEPS.length) volIdx = vi;
+    }
+  } catch (e) { /* 保存が読めなくても既定（中）で続行 */ }
+  function volMul() { return VOL_STEPS[volIdx]; }
+  function masterLevel() { return on ? MASTER_VOL * volMul() : 0; }
+
   // ---------- 基盤 ----------
   function ensureCtx() {
     if (ctx) return ctx;
@@ -34,7 +55,7 @@
       if (!AC) return null;
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = on ? MASTER_VOL : 0;
+      master.gain.value = masterLevel();
       master.connect(ctx.destination);
     } catch (e) {
       ctx = null;
@@ -71,6 +92,10 @@
       // 号令の音声ファイルを先読みし、初回の隊形変更でも遅れなく鳴らす
       orderEl("column");
       orderEl("line");
+      gapaEl();
+      // 軍楽も先読みし、開始ボタンを押した直後から遅れなく流す
+      musicEl("sweden");
+      musicEl("russia");
     } catch (e) { /* 音響の失敗は無視する */ }
   }
   // 音を鳴らせる状態か（オン、かつ AudioContext が作れるか）
@@ -150,6 +175,14 @@
       var t = ctx.currentTime;
       noiseHit(t, 0.06, "bandpass", 1700, 6, 0.20);
       tone(t, "square", 840, 620, 0.045, 0.05);
+    } catch (e) {}
+  }
+  // 通常ボタンの控えめなクリック：短い正弦波のブリップ（叫び声は使わない）
+  function click() {
+    try {
+      if (!ready()) return;
+      var t = ctx.currentTime;
+      tone(t, "sine", 1150, 820, 0.05, 0.055);
     } catch (e) {}
   }
   // 移動（プレイヤー）：行軍の足音3歩＋衣擦れ
@@ -511,8 +544,15 @@
   // 第7版：金切り声寄りの4サンプル（A〜D）からユーザーが選定した C
   // （ピッチシフトなし・最も高いネイティブテイク＋プレゼンス EQ 強調、
   // 基本周波数中央値 縦隊216Hz／横隊267Hz）を組み込み済み。
-  var ORDER_SRC = { column: "audio/order-column.mp3?v=20261129-tac7", line: "audio/order-line.mp3?v=20261129-tac7" };
+  // 第8版：ゴーポー宣言の叫び「GÅ PÅ!」の実声クリップを追加（号令と
+  // 同じ方針で生成：男性声・全大文字・最も高いネイティブテイク・
+  // ピッチシフトなし・プレゼンス EQ 強調）。宣言時の合成 warCry は
+  // この実声に置き換え、warCry は騎兵突撃用に残す。
+  var ORDER_SRC = { column: "audio/order-column.mp3?v=20261129-tac9", line: "audio/order-line.mp3?v=20261129-tac9" };
+  var GAPA_SRC = "audio/order-gapa.mp3?v=20261129-tac10";
   var orderAudio = {}; // form -> HTMLAudioElement（遅延生成して使い回す）
+  var gapaAudio = null; // ゴーポーの叫び用 HTMLAudioElement
+  var gapaTried = false;
   function orderEl(form) {
     if (Object.prototype.hasOwnProperty.call(orderAudio, form)) return orderAudio[form];
     var a = null;
@@ -520,30 +560,102 @@
       if (typeof Audio !== "undefined" && ORDER_SRC[form]) {
         a = new Audio(ORDER_SRC[form]);
         a.preload = "auto";
+        a.volume = volMul(); // マスター音量を反映
       }
     } catch (e) { a = null; }
     orderAudio[form] = a;
     return a;
   }
+  function gapaEl() {
+    if (gapaTried) return gapaAudio;
+    gapaTried = true;
+    try {
+      if (typeof Audio !== "undefined") {
+        gapaAudio = new Audio(GAPA_SRC);
+        gapaAudio.preload = "auto";
+        gapaAudio.volume = volMul(); // マスター音量を反映
+      }
+    } catch (e) { gapaAudio = null; }
+    return gapaAudio;
+  }
+  function stopOne(a) {
+    try { if (a) { a.pause(); a.currentTime = 0; } } catch (e) { /* 停止の失敗は無視する */ }
+  }
   function stopOrder() {
-    for (var k in orderAudio) {
-      try {
-        var a = orderAudio[k];
-        if (a) { a.pause(); a.currentTime = 0; }
-      } catch (e) { /* 停止の失敗は無視する */ }
-    }
+    for (var k in orderAudio) stopOne(orderAudio[k]);
+    stopOne(gapaAudio);
+  }
+  function playClip(a) {
+    if (!a) return; // Audio が使えない環境では無音で失敗する
+    try { a.currentTime = 0; } catch (e) {}
+    var p = a.play();
+    if (p && typeof p.catch === "function") p.catch(function () {});
   }
   function order(form) {
     try {
       if (!on) return; // サウンド OFF なら鳴らさない
       if (!ORDER_SRC[form]) return;
       stopOrder(); // 連打時は前の号令を止めて最新だけ鳴らす
-      var a = orderEl(form);
-      if (!a) return; // Audio が使えない環境では無音で失敗する
-      try { a.currentTime = 0; } catch (e) {}
-      var p = a.play();
-      if (p && typeof p.catch === "function") p.catch(function () {});
+      playClip(orderEl(form));
     } catch (e) { /* 再生の失敗は無視する（ゲーム動作に影響させない） */ }
+  }
+  // ゴーポー宣言の叫び（実声）。呼ぶ側（game.js）が「プレイヤーの
+  // スウェーデン軍の宣言」かどうかを判定し、AI の宣言では呼ばない。
+  function gapa() {
+    try {
+      if (!on) return; // サウンド OFF なら鳴らさない
+      stopOrder(); // 号令と重ならないよう、鳴っている声を止める
+      playClip(gapaEl());
+    } catch (e) { /* 再生の失敗は無視する（ゲーム動作に影響させない） */ }
+  }
+  // ---------- 軍楽（開始・終了の行進曲） ----------
+  // 対戦の最初と最後に1回だけ流す行進曲。プレイ中の BGM ループには
+  // しない。開始時はプレイヤーの軍の曲（呼び出し側＝game.js が軍を
+  // 決める。スウェーデンが先手なので、迷う場合はスウェーデン側）、
+  // 終了時は勝者の軍の曲で、引き分けでは呼ばない。
+  // 両曲ともファイフ＋ドラムの合成で書き出した様式作（実在の行進曲の
+  // 旋律そのものではない。経緯と出典確認の結果は README に記録）。
+  var MUSIC_SRC = { sweden: "audio/music-sweden.mp3?v=20261129-tac10", russia: "audio/music-russia.mp3?v=20261129-tac10" };
+  var musicAudio = {}; // side -> HTMLAudioElement（遅延生成して使い回す）
+  var musicTried = {}; // side -> 生成を試みたか
+  function musicEl(side) {
+    if (musicTried[side]) return musicAudio[side] || null;
+    musicTried[side] = true;
+    var a = null;
+    try {
+      if (typeof Audio !== "undefined" && MUSIC_SRC[side]) {
+        a = new Audio(MUSIC_SRC[side]);
+        a.preload = "auto";
+        a.volume = volMul(); // マスター音量を反映
+      }
+    } catch (e) { a = null; }
+    musicAudio[side] = a;
+    return a;
+  }
+  function stopMusic() {
+    for (var k in musicAudio) stopOne(musicAudio[k]);
+  }
+  function music(side) {
+    try {
+      if (!on) return; // サウンド OFF なら流さない
+      if (!MUSIC_SRC[side]) return;
+      stopMusic(); // 両軍の曲が重ならないよう、流れている曲を止める
+      stopOrder(); // 声のクリップとも重ねない
+      playClip(musicEl(side));
+    } catch (e) { /* 再生の失敗は無視する（ゲーム動作に影響させない） */ }
+  }
+  // マスター音量を両系統（合成のマスターゲイン／声ファイルの volume）へ反映
+  function applyVolume() {
+    try {
+      if (master && ctx) master.gain.setTargetAtTime(masterLevel(), ctx.currentTime, 0.03);
+    } catch (e) {}
+    for (var k in orderAudio) {
+      try { if (orderAudio[k]) orderAudio[k].volume = volMul(); } catch (e) {}
+    }
+    try { if (gapaAudio) gapaAudio.volume = volMul(); } catch (e) {}
+    for (var m in musicAudio) {
+      try { if (musicAudio[m]) musicAudio[m].volume = volMul(); } catch (e) {}
+    }
   }
 
   // ---------- オン／オフ ----------
@@ -551,13 +663,29 @@
     on = !!v;
     try { localStorage.setItem(LS_KEY, on ? "1" : "0"); } catch (e) {}
     try {
-      if (master && ctx) master.gain.setTargetAtTime(on ? MASTER_VOL : 0, ctx.currentTime, 0.03);
+      if (master && ctx) master.gain.setTargetAtTime(masterLevel(), ctx.currentTime, 0.03);
     } catch (e) {}
     if (!on) {
-      // OFF にしたら再生中の号令も止める
+      // OFF にしたら再生中の号令・軍楽も止める
       stopOrder();
+      stopMusic();
     }
   }
+  // 音量段階の設定（0=小／1=中／2=大）。保存し、両系統へ即反映する。
+  function setVolume(i) {
+    try {
+      i = parseInt(i, 10);
+      if (!(i >= 0 && i < VOL_STEPS.length)) return volIdx;
+      volIdx = i;
+      try { localStorage.setItem(VOL_KEY, String(volIdx)); } catch (e) { /* 保存できなくてもこの回は効く */ }
+      applyVolume();
+    } catch (e) { /* 音量変更の失敗は無視する */ }
+    return volIdx;
+  }
+  function cycleVolume() { return setVolume((volIdx + 1) % VOL_STEPS.length); }
+  function volume() { return volMul(); }
+  function volumeIndex() { return volIdx; }
+  function volumeName() { return VOL_NAMES[volIdx]; }
   function toggle() {
     setOn(!on);
     return on;
@@ -574,7 +702,13 @@
     isOn: isOn,
     setOn: setOn,
     toggle: toggle,
+    setVolume: setVolume,
+    cycleVolume: cycleVolume,
+    volume: volume,
+    volumeIndex: volumeIndex,
+    volumeName: volumeName,
     tap: tap,
+    click: click,
     move: move,
     step: step,
     combat: combat,
@@ -586,6 +720,8 @@
     meleeInf: meleeInf,
     meleeCav: meleeCav,
     order: order,
+    gapa: gapa,
+    music: music,
     phase: phase,
     alarm: alarm,
     win: win,

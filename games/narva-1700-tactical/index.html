@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>ナルヴァ 1700・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261129-tac4">
+<link rel="stylesheet" href="css/style.css?v=20261129-tac9">
 </head>
 <body>
 <header>
@@ -17,6 +17,7 @@
     <span id="bridge-info"></span>
   </div>
   <button id="sound-toggle" type="button">🔊 音オン</button>
+  <button id="volume-btn" type="button">🔉 音量：中</button>
 </header>
 
 <main>
@@ -77,6 +78,11 @@
     <p class="note">指揮範囲は「範囲内のボーナス」が届く範囲です。範囲外でもペナルティはありません（各中隊には中隊長がいる前提）。指揮官ユニットを選ぶと、その指揮範囲が盤面に青く表示されます。</p>
     <h3>音</h3>
     <label><input type="checkbox" id="sound-check" checked> 効果音・風音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <p>音量（効果音・号令の両方に効きます。開始後は画面上の「🔉 音量」ボタンでも切り替えでき、設定は保存されます）：
+      <label><input type="radio" name="volume" value="0"> 小</label>
+      <label><input type="radio" name="volume" value="1" checked> 中</label>
+      <label><input type="radio" name="volume" value="2"> 大</label>
+    </p>
     <button id="start-game" type="button">ゲーム開始</button>
     <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
   </div>
@@ -91,7 +97,7 @@
 </div>
 
 <script src="js/scenario.js?v=20261129-tac4"></script>
-<script src="js/sound.js?v=20261129-tac7"></script>
-<script src="js/game.js?v=20261129-tac6"></script>
+<script src="js/sound.js?v=20261129-tac9"></script>
+<script src="js/game.js?v=20261129-tac9"></script>
 </body>
 </html>
