@@ -187,6 +187,34 @@
       noiseHit(tc + 0.22, 0.06, "highpass", 3000, 0.7, 0.10); // 遅れた一発
     } catch (e) {}
   }
+  // 大砲：ローパスをかけたノイズの轟き＋サブサインのピッチ落下＋長い減衰テール
+  function cannon() {
+    try {
+      if (!ready()) return;
+      var t = ctx.currentTime;
+      // 轟きの本体：ノイズをローパスで絞りながら長く減衰させる
+      var src = ctx.createBufferSource();
+      src.buffer = getNoise();
+      src.playbackRate.value = 0.7;
+      var f = ctx.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(850, t);
+      f.frequency.exponentialRampToValueAtTime(65, t + 0.85);
+      f.Q.value = 0.6;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.9, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.35);
+      src.connect(f);
+      f.connect(g);
+      g.connect(master);
+      src.start(t);
+      src.stop(t + 1.45);
+      tone(t, "sine", 96, 31, 1.05, 0.62);       // サブサインの腹鳴り（ピッチ落下）
+      tone(t + 0.02, "sine", 58, 26, 1.2, 0.30); // さらに低い残響
+      noiseHit(t, 0.07, "highpass", 1700, 0.7, 0.16); // 発射の破裂
+      noiseHit(t + 0.3, 0.55, "lowpass", 170, 0.5, 0.13); // 遠鳴りの尾
+    } catch (e) {}
+  }
   // マスケット斉射：少しずらした複数発の破裂音＋低音の響き
   function volley() {
     try {
@@ -285,15 +313,83 @@
       tone(t + 0.12, "sawtooth", 146, 131, 0.5, 0.022);
     } catch (e) {}
   }
+  // 突撃の叫び「わーっ」：フォルマントを通した複数の声をわずかに detune して
+  // 重ね、ピッチがうねりながら上がる群衆の雄叫びに近づける。人声の完全な
+  // 再現は合成では不可能であり、これは近似である。
+  function warCry(delay) {
+    try {
+      if (!ready()) return;
+      var t = ctx.currentTime + (delay || 0);
+      var dur = 1.15;
+      // 声の層：鋸波の「声」を数本、フォルマント帯のバンドパスへ通す
+      var bases = [96, 108, 121, 136, 152];
+      for (var i = 0; i < bases.length; i++) {
+        var base = bases[i] * (0.96 + Math.random() * 0.08);
+        var o = ctx.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.setValueAtTime(base * 0.82, t);
+        o.frequency.exponentialRampToValueAtTime(base * 1.38, t + 0.5);
+        o.frequency.exponentialRampToValueAtTime(base * 1.12, t + dur);
+        var vib = ctx.createOscillator();
+        vib.frequency.value = 6.5 + i * 0.9;
+        var vibG = ctx.createGain();
+        vibG.gain.value = base * 0.05;
+        vib.connect(vibG);
+        vibG.connect(o.frequency);
+        var f = ctx.createBiquadFilter();
+        f.type = "bandpass";
+        f.frequency.value = 640 + i * 130; // 「あ」のフォルマント帯をずらして重ねる
+        f.Q.value = 1.15;
+        var g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.052, t + 0.14 + i * 0.03);
+        g.gain.setValueAtTime(0.052, t + 0.62);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(f);
+        f.connect(g);
+        g.connect(master);
+        o.start(t);
+        vib.start(t);
+        o.stop(t + dur + 0.05);
+        vib.stop(t + dur + 0.05);
+      }
+      // 群衆のざわめき：フォルマント帯ノイズのうねりを下に敷く
+      var nsrc = ctx.createBufferSource();
+      nsrc.buffer = getNoise();
+      nsrc.loop = true;
+      var nf = ctx.createBiquadFilter();
+      nf.type = "bandpass";
+      nf.frequency.value = 880;
+      nf.Q.value = 0.7;
+      var ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.exponentialRampToValueAtTime(0.085, t + 0.18);
+      ng.gain.setValueAtTime(0.085, t + 0.6);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      var lfo = ctx.createOscillator();
+      lfo.frequency.value = 7.5;
+      var lg = ctx.createGain();
+      lg.gain.value = 0.035;
+      lfo.connect(lg);
+      lg.connect(ng.gain);
+      nsrc.connect(nf);
+      nf.connect(ng);
+      ng.connect(master);
+      nsrc.start(t);
+      nsrc.stop(t + dur + 0.05);
+      lfo.start(t);
+      lfo.stop(t + dur + 0.05);
+    } catch (e) {}
+  }
   // 歩兵の白兵攻撃：一斉射撃ののち突撃の歓声（ゴー・ポーの再現）
   function meleeInf() {
     volley();
     cheer(0.5);
   }
-  // 騎兵の突撃：いななきと鬨の声
+  // 騎兵の突撃：いななきと雄叫び
   function meleeCav() {
     neigh();
-    cheer(0.35);
+    warCry(0.35);
   }
   // フェイズ／ターン開始の合図：太鼓 二打
   function phase() {
@@ -397,6 +493,38 @@
     } catch (e) {}
   }
 
+  // ---------- 号令（音声合成） ----------
+  // 隊形変更時のスウェーデン語号令を、ブラウザ標準の音声合成
+  // （speechSynthesis）で読み上げる。Web Audio の合成音とは別系統で、
+  // 外部ファイルは使わない。文言は史実の号令そのものではなく、現代
+  // スウェーデン語による分かりやすい表現である。声質は端末の音声環境
+  // （sv-SE 音声の有無など）で変わる。
+  var ORDER_TEXT = { column: "Formera kolonn!", line: "Formera linje!" };
+  function order(form) {
+    try {
+      if (!on) return; // サウンド OFF なら読み上げない
+      var text = ORDER_TEXT[form];
+      if (!text) return;
+      if (typeof speechSynthesis === "undefined" ||
+          typeof SpeechSynthesisUtterance === "undefined") return; // 無音で失敗する
+      speechSynthesis.cancel(); // 連打時は前の読み上げを止めて最新だけ読む
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "sv-SE";
+      u.rate = 0.95;
+      u.pitch = 0.9;
+      // sv-SE（スウェーデン語）の音声があれば優先する。無ければ lang 指定の
+      // まま端末の既定音声で読み上げる（フォールバック）。
+      try {
+        var voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+        for (var i = 0; i < voices.length; i++) {
+          var vl = (voices[i].lang || "").replace(/_/g, "-").toLowerCase();
+          if (vl === "sv-se" || vl.indexOf("sv-") === 0 || vl === "sv") { u.voice = voices[i]; break; }
+        }
+      } catch (e) { /* 音声リストが取れなくても読み上げは続行する */ }
+      speechSynthesis.speak(u);
+    } catch (e) { /* 音声合成の失敗は無視する（ゲーム動作に影響させない） */ }
+  }
+
   // ---------- オン／オフ ----------
   function setOn(v) {
     on = !!v;
@@ -404,6 +532,12 @@
     try {
       if (master && ctx) master.gain.setTargetAtTime(on ? MASTER_VOL : 0, ctx.currentTime, 0.03);
     } catch (e) {}
+    if (!on) {
+      // OFF にしたら読み上げ中の号令も止める
+      try {
+        if (typeof speechSynthesis !== "undefined" && speechSynthesis) speechSynthesis.cancel();
+      } catch (e) {}
+    }
   }
   function toggle() {
     setOn(!on);
@@ -425,11 +559,14 @@
     move: move,
     step: step,
     combat: combat,
+    cannon: cannon,
     volley: volley,
     neigh: neigh,
     cheer: cheer,
+    warCry: warCry,
     meleeInf: meleeInf,
     meleeCav: meleeCav,
+    order: order,
     phase: phase,
     alarm: alarm,
     win: win,

@@ -499,6 +499,9 @@ if (!u || state.phase!== state.player || state.busy || u.side!== state.player) r
 if (!onMap(u)) return;
 if (toggleForm(u)) {
 sfx("tap");
+// スウェーデン軍ユニットの隊形変更では号令を読み上げる（音声合成）。
+// この関数はプレイヤー操作専用で、AI の隊形変更（aiSetForm）は通らない。
+if (u.side === "sweden") sfx("order", u.form);
 log(`　${u.name} は隊形を${u.form === "line"? "横隊": "縦隊"}に変えた。`);
 state.reachable = (u.mpLeft > 0 &&!u.attacked)? computeReachable(u): new Map();
 showUnitInfo(u);
@@ -690,7 +693,7 @@ return has? 1: 0;
 function resolveGapa(attacker, defender) {
 const aspect = attackAspect(attacker, defender);
 log(`🐎 ${sideLabel(attacker.side)}・${attacker.name} がゴーポー突撃を宣言（→ ${defender.name}）。斉射を控えて一気に接近する。`);
-sfx("cheer");
+sfx("warCry");
 attacker.attacked = true;
 attacker.disorderTurns = 2; // 反動: 隊形の乱れ
 // 1) 守備側の迎撃射撃（銃兵中隊のみ。背面からは撃てない、側面からは弱まる）
@@ -1553,14 +1556,14 @@ function sfx(name, arg) {
     if (typeof Snd !== "undefined" && Snd && typeof Snd[name] === "function") Snd[name](arg);
   } catch (e) { /* 音響の失敗は無視する */ }
 }
-// 戦闘演出の登録。音は攻撃の種類で振り分ける: 砲撃=大砲、歩兵白兵=斉射＋歓声、
-// 騎兵=いななき＋歓声（戦列版と同じ割り当て）。
+// 戦闘演出の登録。音は攻撃の種類で振り分ける: 砲撃=大砲（cannon）、歩兵白兵=斉射＋歓声、
+// 騎兵=いななき＋雄叫び（戦列版と同じ割り当て）。
 function fxCombat(defender, die, attacker, silent) {
   const { x, y } = center(defender.col, defender.row);
   combatFx.push({ x, y, die, t0: performance.now() });
   if (silent) return;
   if (!attacker) sfx("combat");
-  else if (attacker.type === "art") sfx("combat");
+  else if (attacker.type === "art") sfx("cannon");
   else if (attacker.type === "cav") sfx("meleeCav");
   else sfx("meleeInf");
 }
@@ -1899,10 +1902,106 @@ function commanderLabel(u) {
 
 // ---------- ユニット図形（棒） ----------
 // 隊形は棒の向きそのもので示す: 横隊＝正面と直交する横棒、縦隊＝正面に沿う
-// 縦棒。「横」「縦」の文字による区別表示は置かない。棒はヘックスからはみ出
-// してよい（戦列が並ぶ見た目を優先する）。
-const BAR_LEN = 66, BAR_TH = 13;
+// 縦棒。「横」「縦」の文字による区別表示は置かない。棒はヘックス内に収まる
+// 長さとし、戦力数字は棒に重ならない専用バッジ（ヘックス右下）で常に読める
+// ようにする。
+const BAR_LEN = 40, BAR_TH = 13;
 const TYPE_GLYPH = { mus: "銃", pike: "パイク", cav: "騎", art: "砲", cmd: "長", gen: "将" };
+// ---------- 兵種アイコン（シルエット） ----------
+// 銃兵・パイク・騎兵・砲兵は文字ではなく描画アイコンで示す。座標系はユニット
+// の正面（facing の軸）方向を +x とするローカル座標で、アイコンは正面を向く。
+// 小さなサイズとズームの両方で判別できるよう、単純な形＋濃い縁取り＋影で描く。
+function drawTypeIcon(ctx, type, x, y, axis) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(axis);
+  ctx.shadowColor = "rgba(18,18,14,0.6)";
+  ctx.shadowBlur = 2;
+  ctx.fillStyle = "#fff6e0";
+  ctx.strokeStyle = "rgba(24,22,16,0.75)";
+  ctx.lineWidth = 0.8;
+  ctx.lineJoin = "round";
+  if (type === "pike") {
+    // 斜めの長い槍（穂先つき）
+    ctx.strokeStyle = "#fff6e0";
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(-11, 7);
+    ctx.lineTo(8, -6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(12.6, -9.1);
+    ctx.lineTo(9.0, -4.5);
+    ctx.lineTo(7.0, -7.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(24,22,16,0.75)";
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  } else if (type === "mus") {
+    // 小銃（銃身と銃床）
+    ctx.beginPath();
+    ctx.moveTo(-12, 4.6);
+    ctx.lineTo(-12, 0.6);
+    ctx.lineTo(-3, -0.9);
+    ctx.lineTo(12, -0.9);
+    ctx.lineTo(12, 1.0);
+    ctx.lineTo(-3, 1.0);
+    ctx.lineTo(-8, 3.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(-1, 1.7, 11, 0.9); // 槊杖
+  } else if (type === "art") {
+    // 大砲（砲身＋車輪）
+    ctx.beginPath();
+    ctx.moveTo(-7, -2.3);
+    ctx.lineTo(8, -3.3);
+    ctx.lineTo(8, 3.3);
+    ctx.lineTo(-7, 2.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-8.4, 0, 1.7, 0, Math.PI * 2); // 砲尾のつまみ
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-1.5, 5.0, 4.3, 0, Math.PI * 2); // 車輪（濃い縁→白の順で二重に描く）
+    ctx.strokeStyle = "rgba(24,22,16,0.8)";
+    ctx.lineWidth = 2.8;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-1.5, 5.0, 4.3, 0, Math.PI * 2);
+    ctx.strokeStyle = "#fff6e0";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-1.5, 5.0, 1.1, 0, Math.PI * 2); // 車軸
+    ctx.fill();
+  } else if (type === "cav") {
+    // 馬の頭部
+    ctx.beginPath();
+    ctx.moveTo(-3.2, -8.2); // 耳
+    ctx.lineTo(-0.8, -6.2); // 頭頂
+    ctx.quadraticCurveTo(3.5, -5.2, 6.2, -2.6); // 額
+    ctx.lineTo(9.2, 1.2); // 鼻先
+    ctx.quadraticCurveTo(9.4, 3.0, 7.2, 3.4); // 口元
+    ctx.lineTo(3.4, 3.2); // 顎
+    ctx.quadraticCurveTo(0.5, 3.0, -0.6, 5.2); // 喉
+    ctx.lineTo(-2.2, 8.2); // 首の前側
+    ctx.lineTo(-5.4, 8.2); // 首の付け根
+    ctx.quadraticCurveTo(-6.2, 2.0, -5.6, -3.4); // たてがみ側
+    ctx.lineTo(-4.6, -6.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(24,22,16,0.85)";
+    ctx.beginPath();
+    ctx.arc(2.2, -1.6, 0.95, 0, Math.PI * 2); // 目
+    ctx.fill();
+  }
+  ctx.restore();
+}
 function drawUnit(ctx, u, now) {
   let rp = renderPos.get(u.id);
   if (!rp) {
@@ -1978,16 +2077,16 @@ function drawUnit(ctx, u, now) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(commanderLabel(u), x, y + 0.5);
-  // 兵種グリフ（棒の中央）
-  ctx.fillStyle = "#fff8ea";
-  ctx.font = `bold ${u.type === "pike" ? 8.5 : 10}px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif`;
-  ctx.fillText(TYPE_GLYPH[u.type], x, y - 0.5);
-  // 戦力（棒の端に水平のまま置く）
-  {
-    const sx = x + bCos * (BAR_LEN / 2 - 8), sy = y + bSin * (BAR_LEN / 2 - 8);
-    ctx.fillStyle = "rgba(255,248,234,0.95)";
-    ctx.font = "bold 9.5px sans-serif";
-    ctx.fillText(String(u.str), sx, sy + 0.5);
+  // 兵種表示（棒の中央）: 銃兵・パイク・騎兵・砲兵はシルエットアイコン、
+  // 指揮官（長／将）は旗があるため従来どおり文字で示す
+  if (u.type === "cmd" || u.type === "gen") {
+    ctx.fillStyle = "#fff8ea";
+    ctx.font = "bold 10px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(TYPE_GLYPH[u.type], x, y - 0.5);
+  } else {
+    drawTypeIcon(ctx, u.type, x, y, axis);
   }
   // 精鋭マーク
   if (u.quality === 2) {
@@ -2033,6 +2132,64 @@ function drawUnit(ctx, u, now) {
     ctx.fillStyle = `rgba(52,48,44,${0.16 + severity * 0.3})`;
     ctx.fill();
     ctx.restore();
+  }
+  // 戦力バッジ（ヘックス右下の固定位置・最後に描くので棒や旗に隠れない）
+  {
+    const bx = x + 14.5, by = y + 13;
+    ctx.beginPath();
+    ctx.arc(bx, by, 7.4, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(22,26,34,0.82)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,248,234,0.65)";
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    ctx.fillStyle = "#fff8ea";
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(u.str), bx, by + 0.5);
+  }
+  ctx.restore();
+}
+
+// ---------- 選択中ユニットの盤面ラベル（透け表示） ----------
+// ユニットを選択すると、その中隊名と所属大隊名をユニット付近に半透明の
+// ラベルで重ねる。ビュー変換の中で描くためズームに追随し、選択を外すと消える。
+function drawSelectionLabel(ctx) {
+  const u = state.selected;
+  if (!u || !onMap(u)) return;
+  const rp = renderPos.get(u.id);
+  const ctr = rp || center(u.col, u.row);
+  const x = ctr.x, y = ctr.y;
+  const lines = [u.name];
+  if (u.bnName) lines.push(u.bnName);
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  let w = 0;
+  ctx.font = "bold 11px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+  w = Math.max(w, ctx.measureText(lines[0]).width || 0);
+  if (lines[1]) {
+    ctx.font = "9.5px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+    w = Math.max(w, ctx.measureText(lines[1]).width || 0);
+  }
+  if (!(w > 0)) w = 60; // 計測できない環境向けの保険
+  const bw = w + 16, bh = lines.length > 1 ? 32 : 21;
+  let by = y - HEX_SIZE - bh - 3;
+  if (by < 8) by = y + HEX_SIZE + 3; // 盤面上端では下側に出す
+  roundRectPath(ctx, x - bw / 2, by, bw, bh, 5);
+  ctx.fillStyle = "rgba(22,27,36,0.78)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,248,234,0.5)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,252,240,0.96)";
+  ctx.font = "bold 11px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+  ctx.fillText(lines[0], x, by + (lines.length > 1 ? 10 : bh / 2 + 0.5));
+  if (lines[1]) {
+    ctx.font = "9.5px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+    ctx.fillStyle = "rgba(255,252,240,0.82)";
+    ctx.fillText(lines[1], x, by + 23);
   }
   ctx.restore();
 }
@@ -2297,6 +2454,7 @@ function draw(now) {
   }
   drawFortressSmoke(ctx, now);
   drawCombatFx(ctx, now);
+  drawSelectionLabel(ctx);
   ctx.restore();
   // 枠と吹雪は画面座標で描く（ズームに追随しない）
   ctx.strokeStyle = "#5d6a7a";
