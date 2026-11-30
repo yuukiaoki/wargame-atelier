@@ -16,6 +16,22 @@ header h1 {
   letter-spacing: 0.14em;
   color: #26313f;
 }
+header h1 .h1-main {
+  font-family: Georgia, "Times New Roman", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #1d3557;
+}
+header h1 .h1-jp {
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: #54687c;
+}
+header h1 .h1-ver {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #8a97a5;
+}
 header h1::before {
   content: "戦";
   display: inline-block;
@@ -204,6 +220,57 @@ button#volume-btn { margin-left: 6px; }
   border-color: #1d4e89;
 }
 .card button { margin-top: 12px; font-size: 16px; padding: 10px 22px; }
+
+/* 開始画面のタイトル（v0.15で刷新：英字メイン＋スウェーデン語サブ＋小さな和文） */
+.title-block {
+  text-align: center;
+  border-bottom: 2px solid #9fb0c3;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+.title-main {
+  font-family: Georgia, "Times New Roman", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  line-height: 1.1;
+  color: #1d3557;
+  text-shadow: 0 1px 0 #fffdf4, 0 2px 3px rgba(60, 40, 10, 0.25);
+}
+.title-main .title-year { color: #a87e1c; }
+.title-sub {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-size: 16px;
+  letter-spacing: 0.34em;
+  color: #7a6a45;
+  margin-top: 4px;
+}
+.title-jp {
+  font-size: 13px;
+  letter-spacing: 0.3em;
+  color: #5a6a7a;
+  margin-top: 7px;
+}
+.title-jp .title-ver {
+  letter-spacing: 0.06em;
+  color: #97a5b3;
+}
+@media (max-width: 560px) {
+  .title-main { font-size: 33px; letter-spacing: 0.12em; }
+  .title-sub { font-size: 13px; letter-spacing: 0.24em; }
+  .title-jp { letter-spacing: 0.18em; }
+}
+
+/* 粉雪エフェクト用オーバーレイ（操作は透過、盤面より上・カードより上） */
+#snowfx {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 15;
+}
 
 /* 開始画面の陣営イラスト */
 #start-overlay .card label img {

@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>ナルヴァ 1700・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261130-tac15">
+<title>NARVA 1700 ナルヴァ・戦術級 — ヘックスウォーゲーム</title>
+<link rel="stylesheet" href="css/style.css?v=20261130-tac16">
 </head>
 <body>
+<canvas id="snowfx" aria-hidden="true"></canvas>
 <header>
-  <h1>ナルヴァ 1700・戦術級 v0.14</h1>
+  <h1><span class="h1-main">NARVA 1700</span> <span class="h1-jp">ナルヴァ・戦術級</span> <span class="h1-ver">v0.15</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 20</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -67,7 +68,11 @@
 
 <div id="start-overlay">
   <div class="card">
-    <h2>ナルヴァ 1700・戦術級 v0.14</h2>
+    <div class="title-block">
+      <div class="title-main">NARVA <span class="title-year">1700</span></div>
+      <div class="title-sub">Slaget vid Narva</div>
+      <div class="title-jp">ナルヴァの戦い ・ 戦術級 <span class="title-ver">v0.15</span></div>
+    </div>
     <p>1700年11月30日（グレゴリオ暦）。大北方戦争の初戦。18歳のカール12世率いるスウェーデンの救援軍は、ナルヴァを包囲するロシア軍（ド・クロワ指揮）の環状築城線に、吹雪の中から強襲をかけた。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。大隊は銃兵中隊とパイク中隊の混成で編成され（スウェーデン大隊は両翼が銃兵・中央がパイク）、大隊長と将軍の指揮が士気と回復を左右します。歩兵中隊は横隊／縦隊／方陣を切り替えられます。縦隊は移動専用で、突撃するには横隊への展開が必要です。地図は90度回転して表示しており、画面の上方向が史実の東（ナロヴァ川方向）に当たります。スウェーデン軍は下から上へ攻め上がります。</p>
     <p><strong>目的</strong>：スウェーデン軍は築城線を突破し、ロシア軍を崩壊させて包囲を解く。ロシア軍は線を守り切り、強襲を撃退する。ロシア軍の損害が蓄積すると「総崩れ」が始まり、兵は上部左のカンペルホルム橋へ殺到する。橋を渡れるのは1ターンに5ユニットまでで、殺到しすぎると橋が落ちることもある。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
@@ -81,6 +86,7 @@
     <p class="note">指揮範囲は「範囲内のボーナス」が届く範囲です。範囲外でもペナルティはありません（各中隊には中隊長がいる前提）。指揮官ユニットを選ぶと、その指揮範囲が盤面に青く表示されます。</p>
     <h3>音</h3>
     <label><input type="checkbox" id="sound-check" checked> 効果音・風音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <label><input type="checkbox" id="snow-check" checked> 粉雪の演出を出す（時折、桜吹雪のように画面上を粉雪が舞います）</label>
     <p>音量（効果音・号令の両方に効きます。開始後は画面上の「🔉 音量」ボタンでも切り替えでき、設定は保存されます）：
       <label><input type="radio" name="volume" value="0"> 小</label>
       <label><input type="radio" name="volume" value="1" checked> 中</label>
@@ -101,8 +107,9 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261130-tac15"></script>
-<script src="js/sound.js?v=20261130-tac15"></script>
-<script src="js/game.js?v=20261130-tac15"></script>
+<script src="js/scenario.js?v=20261130-tac16"></script>
+<script src="js/sound.js?v=20261130-tac16"></script>
+<script src="js/snowfx.js?v=20261130-tac16"></script>
+<script src="js/game.js?v=20261130-tac16"></script>
 </body>
 </html>
