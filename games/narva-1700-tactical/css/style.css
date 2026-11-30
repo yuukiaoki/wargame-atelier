@@ -280,3 +280,8 @@ button#volume-btn { margin-left: 6px; }
   border-radius: 8px;
   margin: 0 0 6px;
 }
+
+/* 狭い画面（スマホ等）では操作部をユニット情報・イラストより上に置く */
+@media (max-width: 820px) {
+  #controls { order: -1; }
+}
