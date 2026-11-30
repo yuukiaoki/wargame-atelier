@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>NARVA 1700 ナルヴァ・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261130-tac16">
+<link rel="stylesheet" href="css/style.css?v=20261130-tac17">
 </head>
 <body>
 <canvas id="snowfx" aria-hidden="true"></canvas>
 <header>
-  <h1><span class="h1-main">NARVA 1700</span> <span class="h1-jp">ナルヴァ・戦術級</span> <span class="h1-ver">v0.15</span></h1>
+  <h1><span class="h1-main">NARVA 1700</span> <span class="h1-jp">ナルヴァ・戦術級</span> <span class="h1-ver">0.16</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 20</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -71,7 +71,7 @@
     <div class="title-block">
       <div class="title-main">NARVA <span class="title-year">1700</span></div>
       <div class="title-sub">Slaget vid Narva</div>
-      <div class="title-jp">ナルヴァの戦い ・ 戦術級 <span class="title-ver">v0.15</span></div>
+      <div class="title-jp">ナルヴァの戦い ・ 戦術級 <span class="title-ver">0.16</span></div>
     </div>
     <p>1700年11月30日（グレゴリオ暦）。大北方戦争の初戦。18歳のカール12世率いるスウェーデンの救援軍は、ナルヴァを包囲するロシア軍（ド・クロワ指揮）の環状築城線に、吹雪の中から強襲をかけた。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。大隊は銃兵中隊とパイク中隊の混成で編成され（スウェーデン大隊は両翼が銃兵・中央がパイク）、大隊長と将軍の指揮が士気と回復を左右します。歩兵中隊は横隊／縦隊／方陣を切り替えられます。縦隊は移動専用で、突撃するには横隊への展開が必要です。地図は90度回転して表示しており、画面の上方向が史実の東（ナロヴァ川方向）に当たります。スウェーデン軍は下から上へ攻め上がります。</p>
@@ -84,6 +84,11 @@
     <label><input type="radio" name="cmdrange" value="standard" checked> 標準 — 大隊長3／将軍6／総司令官8ヘックス</label>
     <label><input type="radio" name="cmdrange" value="wide"> 広め — 大隊長4／将軍8／総司令官12ヘックス。指揮が届きやすく、乱れの回復が進みやすい</label>
     <p class="note">指揮範囲は「範囲内のボーナス」が届く範囲です。範囲外でもペナルティはありません（各中隊には中隊長がいる前提）。指揮官ユニットを選ぶと、その指揮範囲が盤面に青く表示されます。</p>
+    <h3>AIの難易度</h3>
+    <label><input type="radio" name="difficulty" value="A"> A（つよい）— 展開の読み・大隊の結束に加え、火力集中、損害部隊の温存、砲兵の縦隊狙い、予備の温存まで使う、歯ごたえのあるAI</label>
+    <label><input type="radio" name="difficulty" value="B" checked> B（ふつう）— 展開のタイミングを射程と脅威で判断し、大隊の攻撃を一点に集めて当たるAI</label>
+    <label><input type="radio" name="difficulty" value="C"> C（やさしい）— 最も近い敵まで一定距離で機械的に展開する、入門向けのAI</label>
+    <p class="note">難易度の差は「判断の質」だけです。戦力・ダイスなどの数値は一切変わりません。選択は保存され、次回も引き継がれます。</p>
     <h3>音</h3>
     <label><input type="checkbox" id="sound-check" checked> 効果音・風音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
     <label><input type="checkbox" id="snow-check" checked> 粉雪の演出を出す（時折、桜吹雪のように画面上を粉雪が舞います）</label>
@@ -107,9 +112,9 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261130-tac16"></script>
-<script src="js/sound.js?v=20261130-tac16"></script>
-<script src="js/snowfx.js?v=20261130-tac16"></script>
-<script src="js/game.js?v=20261130-tac16"></script>
+<script src="js/scenario.js?v=20261130-tac17"></script>
+<script src="js/sound.js?v=20261130-tac17"></script>
+<script src="js/snowfx.js?v=20261130-tac17"></script>
+<script src="js/game.js?v=20261130-tac17"></script>
 </body>
 </html>

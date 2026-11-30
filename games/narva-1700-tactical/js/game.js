@@ -215,6 +215,7 @@ collapse: false,
 bridgeDown: false,
 crossings: 0,
 winner: null,
+aiReserveBn: null,
 gapClaims: {}
 };
 
@@ -307,6 +308,23 @@ for (const u of state.units) { u.postCol = u.col; u.postRow = u.row; }
 LINE_POST_OWNER = new Map(state.units.filter(u => u.side === "russia" && u.guard && isCompany(u))
 .map(u => [key(u.col, u.row), u.id]));
 state.gapClaims = {};
+// 難易度A用: スウェーデン歩兵大隊のうち初期配置が最も後方（平均の行が
+// 最大）の大隊を「予備」に指定する。同点の場合は編成順の先のものを採る。
+state.aiReserveBn = (() => {
+const rows = new Map();
+for (const u of state.units) {
+if (u.side!== "sweden" ||!isInfantry(u) ||!u.bn) continue;
+const e = rows.get(u.bn) || { sum: 0, n: 0 };
+e.sum += u.row; e.n++;
+rows.set(u.bn, e);
+}
+let best = null, bestAvg = -1;
+for (const [bn, e] of rows) {
+const avg = e.sum / e.n;
+if (avg > bestAvg) { bestAvg = avg; best = bn;}
+}
+return best;
+})();
 bumpOcc();
 state.turn = 1;
 state.phase = "sweden";
@@ -326,6 +344,7 @@ log("ゲーム開始。1700年11月30日（グレゴリオ暦）、ナルヴァ�
 log("1ヘックス＝1中隊（50m）。地図は回転表示で、画面の上が史実の東（ナロヴァ川）である。スウェーデン軍は下から上へ攻め上がる。");
 log("黄の楔がユニットの正面で、正面は楔の先にある2ヘックス。ユニットは棒で描かれ、横隊は正面と直交する横棒、縦隊は正面に沿う縦棒になる。旋回は兵種と隊形でコストが変わり、歩兵中隊は横隊／縦隊を切り替えられる（ボタンか F キー）。");
 log(`指揮範囲の設定は「${cmdRange.label}」（大隊長${cmdRange.bn}／将軍${cmdRange.gen}／総司令官${cmdRange.hq}ヘックス）。指揮官を選ぶと範囲が青く表示される。`);
+log(`AI難易度は「${AI_LEVEL_NAMES[aiLevel(state.player === "sweden"? "russia": "sweden")]}」（差は判断の質のみで、戦力・ダイスは変わらない）。`);
 log("カール12世の救援軍が、包囲中のロシア軍の環状築城線に迫る。午後、強襲が始まる。");
 log(`第${SCENARIO.blizzardFrom}ターンからは吹雪が戦場を覆い、ロシア軍の射撃を妨げる。`);
 log(state.player === "sweden"
@@ -972,6 +991,48 @@ updateStatus();
 draw();
 }
 
+// ---------- AI難易度（0.16） ----------
+// 難易度は「判断の質」だけで差を付ける。戦力・ダイス・ルール数値には
+// 一切手を入れない。
+// - C（やさしい）: 現行AIそのまま。新しい判断は一切通らない（回帰基準）。
+// - B（ふつう）: 展開タイミングを戦闘敵との距離・脅威で判断し、縦隊の
+//   まま接敵圏に止まらず、大隊の攻撃を一点に結束させる。
+// - A（つよい）: B の全てに加え、火力集中・損害部隊の温存・砲兵の縦隊
+//   狙い・予備の温存を行う。
+// AI_LEVEL は陣営別の実効難易度。開始画面の選択は AI が担当する側に
+// 適用される（両陣営に同じ値を入れる。プレイヤー側は AI が動かさない）。
+// ヘッドレス検証では陣営ごとに直接設定できる（UIには出さない）。
+const AI_LEVEL = { sweden: "B", russia: "B" };
+const AI_LEVEL_NAMES = { A: "A（つよい）", B: "B（ふつう）", C: "C（やさしい）" };
+const DIFFICULTY_LS_KEY = "narva1700tactical.difficulty";
+function aiLevel(side) { return AI_LEVEL[side] || "B";}
+function aiSmart(side) { return aiLevel(side)!== "C";} // B以上
+function aiExpert(side) { return aiLevel(side) === "A";} // Aのみ
+// 戦闘に参加できる敵（歩兵・騎兵中隊）の中での最近接。指揮官や後方の
+// 砲兵だけを見て展開・接近の判断を誤らないために使う（B以上の判断用）。
+function nearestCombatFoe(u) {
+return nearestFoe(u, v => isCompany(v));
+}
+function combatFoeDist(u) {
+const cf = nearestCombatFoe(u);
+return cf? distance(u.col, u.row, cf.col, cf.row): 99;
+}
+// 難易度Aの予備（スウェーデン軍。指定は initGame で state.aiReserveBn に
+// 入る）の解放条件: 突破口が開く（自軍中隊が築城線を越える）か、終盤
+// （16ターン目以降）か、ロシア軍の総崩れが始まったら温存を解く。
+// 解放前でも、味方中隊が築城線そのもの（breachRow+2 以北）に達していれ
+// ば予備は第二波として投入される。
+function aiReserveReleased() {
+if (state.collapse) return true;
+if (state.turn >= 16) return true;
+return state.units.some(v => onMap(v) && v.side === "sweden" &&
+isCompany(v) && v.row <= SCENARIO.breachRow + 2);
+}
+function isAiReserve(u) {
+return u.side === "sweden" &&!!state.aiReserveBn &&
+u.bn === state.aiReserveBn && isInfantry(u);
+}
+
 // ---------- AI（両軍共用ドライバ） ----------
 // ロシア戦列ヘックス（第1線の担当ヘックス）→ 担当中隊ID の表（initGameで構築）
 let LINE_POST_OWNER = new Map();
@@ -999,9 +1060,16 @@ const foes = state.units.filter(v => onMap(v) && v.side === foeSide &&
 u.type!== "art" && canMelee(u, v)); // 縦隊の歩兵は白兵を開始できない（第11版）
 if (!foes.length) return null;
 let best = null, bestScore = -Infinity;
+const expert = aiExpert(u.side);
 for (const v of foes) {
 const { aStr, dStr} = facingAdjusted(u, v);
-const score = aStr / dStr;
+let score = aStr / dStr;
+if (expert) {
+// 難易度A・火力集中: 既に損害を受けている敵、隊形の乱れた敵、
+// とどめを刺せる敵を優先し、火力を分散させない。
+score += 0.10 * (v.maxStr - v.str) + ((v.disorderTurns || 0) > 0? 0.30: 0) +
+(v.str <= 2? 0.25: 0);
+}
 if (score > bestScore) { bestScore = score; best = v;}
 }
 return best;
@@ -1011,8 +1079,13 @@ const foeSide = enemyOf(u);
 const foes = state.units.filter(v => onMap(v) && v.side === foeSide && canFire(u, v));
 if (!foes.length) return null;
 let best = null, bestScore = -Infinity;
+const expert = aiExpert(u.side);
 for (const v of foes) {
-const score = fireStrength(u, v) / defenseStrength(v) + (v.str <= 2? 0.2: 0);
+let score = fireStrength(u, v) / defenseStrength(v) + (v.str <= 2? 0.2: 0);
+if (expert) {
+// 難易度A・火力集中（射撃版）: 損害・混乱している敵に斉射を集める。
+score += 0.08 * (v.maxStr - v.str) + ((v.disorderTurns || 0) > 0? 0.25: 0);
+}
 if (score > bestScore) { bestScore = score; best = v;}
 }
 return best;
@@ -1026,7 +1099,9 @@ let best = null, bestScore = -Infinity;
 for (const v of foes) {
 const adj = facingAdjusted(u, v);
 const gapaRatio = (adj.aStr + (u.type === "pike"? 2: 1) + gapaCohesion(u, v)) / Math.max(1, adj.dStr - 1);
-const tempting = v.guard || v.hq || v.str <= 3 || adj.aspect!== "front" || v.quality === 0;
+const tempting = v.guard || v.hq || v.str <= 3 || adj.aspect!== "front" || v.quality === 0 ||
+// 難易度A: 損害・混乱した敵への突撃も「妙味あり」とみなす（火力集中）
+(aiExpert(u.side) && (v.str < v.maxStr || (v.disorderTurns || 0) > 0));
 const need = tempting? 0.85: 1.2;
 const score = gapaRatio - need;
 if (gapaRatio >= need && score > bestScore) { bestScore = score; best = v;}
@@ -1045,7 +1120,17 @@ const adjDef = (v) => {
 const asp = aspectOfOffset(relOffset(v.face, sectorDir(v.col, v.row, u.col, u.row)));
 return defenseStrength(v) - (asp === "flank"? 1: asp === "rear"? 2: 0);
 };
-foes.sort((a, b) => adjDef(a) - adjDef(b));
+const expert = aiExpert(u.side);
+foes.sort((a, b) => {
+if (expert) {
+// 難易度A: 展開前の敵縦隊（歩兵）を最優先で狙う。同区分内では従来
+// どおり守備の薄い順。
+const ca = (isInfantry(a) && a.form === "column")? 0: 1;
+const cb = (isInfantry(b) && b.form === "column")? 0: 1;
+if (ca!== cb) return ca - cb;
+}
+return adjDef(a) - adjDef(b);
+});
 return foes[0];
 }
 function nearestFoe(u, pred) {
@@ -1235,6 +1320,13 @@ return s;
 
 // ---------- 騎兵AI ----------
 function aiActivateCav(u) {
+// 難易度A: 半数以上の損害を受けた騎兵は突撃させず温存する。その場で
+// 有利に戦える相手にだけ当たる。
+if (aiExpert(u.side) && u.str * 2 <= u.maxStr) {
+const foeW = bestAttackTarget(u);
+if (foeW && effectiveRatio(u, foeW) >= 0.9) resolveCombat(u, foeW);
+return;
+}
 const approach = SCENARIO.bridgeApproach;
 // スウェーデン左翼騎兵: カンペルホルム橋の手前を抑えて退路を断つ
 if (u.side === "sweden" && u.bn === "cav-n") {
@@ -1303,20 +1395,44 @@ if (state.gapClaims[k] === u.id) { const [c, r] = k.split(",").map(Number); retu
 // 既に欠けを埋めて立っている場合は、そこを担当とする
 const here = LINE_POST_OWNER.get(key(u.col, u.row));
 if (here && here!== u.id) return [u.col, u.row];
-let best = null, bestD = Infinity;
+let best = null, bestD = Infinity, bestEff = Infinity;
+const expertRus = aiExpert("russia");
 for (const [k, ownerId] of LINE_POST_OWNER) {
 const owner = state.units.find(v => v.id === ownerId);
-if (owner && onMap(owner)) continue; // 担当者が健在なら（退却中でも）自力で戻る
 const [c, r] = k.split(",").map(Number);
+if (owner && onMap(owner)) {
+// 担当者が健在なら（退却中でも）原則は自力で戻る。ただし難易度Aでは、
+// 担当者が担当ヘックスから4ヘックス以上弾き飛ばされている場合は
+// 「欠け」とみなして先に埋める（戻るまでの間に突破されるため）。
+if (!(expertRus && distance(owner.col, owner.row, c, r) > 3)) continue;
+}
 if (unitAt(c, r)) continue; // 誰かが立っている
 if (state.gapClaims[k]) continue; // 別の予備が向かっている
 const d = distance(u.col, u.row, c, r);
-if (d < bestD) { bestD = d; best = k; }
+// 難易度A: 敵中隊が迫っている欠け（2ヘックス以内）を優先して埋める。
+// 静かな区画の欠けより、突破されつつある欠けが先（優先度の比較だけに
+// 使う実効距離。bestD は実距離を保持する）。
+let eff = d;
+if (expertRus && state.units.some(v => onMap(v) && v.side === "sweden" &&
+isCompany(v) && distance(c, r, v.col, v.row) <= 2)) eff -= 3;
+if (eff < bestEff) { bestEff = eff; bestD = d; best = k; }
 }
 if (best) {
+const [gc, gr] = best.split(",").map(Number);
+// 難易度A: 近衛予備（精鋭の予備大隊）と損害を受けた予備は「最後の
+// 予備」として温存する。ただし、その欠けを健在な通常予備がほぼ同じ
+// 近さ（+2ヘックス以内）で埋められる場合にだけ譲る。自分が最も近い
+// なら温存より穴埋めを優先する（譲りすぎると欠けが開くため、実測で
+// 確認してこの形にした）。
+if (aiExpert("russia") &&!state.collapse && (u.quality === 2 || u.str * 2 <= u.maxStr)) {
+const altNear = state.units.some(v => onMap(v) && v!== u && v.side === "russia" &&
+!v.guard && isCompany(v) && v.quality!== 2 && v.str * 2 > v.maxStr &&
+!Object.values(state.gapClaims).includes(v.id) &&
+distance(v.col, v.row, gc, gr) <= bestD + 2);
+if (altNear) return [u.postCol, u.postRow];
+}
 state.gapClaims[best] = u.id;
-const [c, r] = best.split(",").map(Number);
-return [c, r];
+return [gc, gr];
 }
 return [u.postCol, u.postRow];
 }
@@ -1334,6 +1450,13 @@ aiSetForm(u, "line");
 tryAttackInPlace(u, false); // 展開後の射撃（横隊なので隣接白兵も可）
 return;
 }
+// B以上: 担当ヘックスの手前でも、戦闘敵（中隊・騎兵）が3ヘックス以内に
+// 迫れば、その場で横隊に展開して迎え撃つ（脅威での展開判断）。
+if (aiSmart(u.side) && combatFoeDist(u) <= 3) {
+aiSetForm(u, "line");
+tryAttackInPlace(u, false);
+return;
+}
 // 移動中はそのまま担当ヘックスへ向かう（下の処理に任せる。縦隊でも
 // 射撃は1/4で可能だが、白兵は開始できない）
 } else if (u.form === "line" && post0 &&!atPost &&
@@ -1343,10 +1466,22 @@ return;
 }
 // 内側に入った敵への反撃: 隣接する敵がいない場合に限り、近い内側の敵へ
 // 寄って迎え撃つ。移動先は築城線の外（南側、14行以南）には出ない。
-const inside = nearestFoe(u, v => isCompany(v) && v.row <= SCENARIO.breachRow);
+// 難易度Aでは、最も近い侵入者ではなく最も損害の大きい侵入者を狙う
+// （とどめを刺して勝利点に変える。火力集中の移動版）。
+let inside = null;
+if (aiExpert(u.side)) {
+const cands = state.units.filter(v => onMap(v) && v.side!== u.side &&
+isCompany(v) && v.row <= SCENARIO.breachRow);
+cands.sort((a, b) => (a.str - b.str) ||
+(distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row)));
+inside = cands[0] || null;
+} else {
+inside = nearestFoe(u, v => isCompany(v) && v.row <= SCENARIO.breachRow);
+}
 if (inside &&!bestAttackTarget(u)) {
 const dIn = distance(u.col, u.row, inside.col, inside.row);
-if (dIn > 1 && dIn <= 6) {
+// 難易度A: 半数以上の損害を受けた中隊は反撃に出さず温存する
+if (dIn > 1 && dIn <= 6 &&!(aiExpert(u.side) && u.str * 2 <= u.maxStr)) {
 moveToward(u, (c, r) => {
 let s = distance(c, r, inside.col, inside.row) * 100 + terrainAt(c, r).cost;
 if (r > 13) s += 10000;
@@ -1368,13 +1503,33 @@ tryAttackInPlace(u, false);
 // とも。第11版で縦隊は移動専用になり、縦隊のままでは突撃できない）。
 // 自分の正面帯の守備中隊を狙い、線を越えたら野営地の将軍・予備を狙う。
 function aiActivateSweInf(u) {
+const smart = aiSmart(u.side), expert = aiExpert(u.side);
 const foe0 = nearestFoe(u);
 const d0 = foe0? distance(u.col, u.row, foe0.col, foe0.row): 99;
+// B以上では展開判断に「戦闘に参加できる敵（中隊・騎兵）」との距離を使う
+const dC = smart? combatFoeDist(u): 99;
+const cavF = smart? nearestFoe(u, v => v.type === "cav"): null;
+const dCav = cavF? distance(u.col, u.row, cavF.col, cavF.row): 99;
 // 第11版: 敵に近づいたら横隊に展開する。隊形変更は移動力を全て使うため、
 // 展開した活性化はそのまま待機し、次の活性化で前進・突撃する。
-if (u.form === "column" && d0 <= 5) { aiSetForm(u, "line"); return;}
+// 展開の判断: C は従来どおり最も近い敵まで5ヘックス。B以上は「戦闘に
+// 参加できる敵（中隊・騎兵）」までの距離で判断する（同じく5ヘックス、
+// 敵騎兵の突撃圏も5ヘックス）。後方の指揮官・砲兵だけを見て早く展開
+// しすぎることがないのが C との違いで、接近の間合いは下の「縦隊の
+// まま接敵圏に止まらない」判断と組み合わせて保つ。縦隊への復帰は
+// 全難易度とも従来どおり最も近い敵で判断する（戦場で縦隊に戻る判断を
+// 戦闘敵だけで見ると、近くの将軍・砲兵を無視して突如縦隊化する事故が
+// 起きるため。測定で確認済みの調整）。
+const deploy = smart? (dC <= 5 || dCav <= 5): d0 <= 5;
+if (u.form === "column" && deploy) { aiSetForm(u, "line"); return;}
 if (u.form === "line" && d0 > 6) aiSetForm(u, "column"); // 遠ければ縦隊で接近し直す（変更した活性化は移動できない）
 if (tryAttackInPlace(u, true)) return;
+// 難易度A: 半数以上の損害を受けた中隊は前に出さない（温存）。中隊の
+// 壊滅は相手への勝利点が大きいため、止めどなく突っ込ませない。敵に
+// 接していれば上のその場攻撃で戦う。射程内の射撃もそちらで処理済み。
+if (expert && u.str * 2 <= u.maxStr && dC > 2) return;
+// 難易度A: 予備大隊は解放まで温存する（下の移動で敵に近づきすぎない）。
+const reserveHold = expert && isAiReserve(u) &&!aiReserveReleased();
 // 目標選定
 let goal = null;
 if (state.collapse) {
@@ -1393,7 +1548,16 @@ const line = state.units.filter(v => onMap(v) && v.side === "russia" && v.guard 
 const band = line.filter(v => Math.abs(v.row - u.row) <= 7);
 const pool = band.length? band: line;
 if (pool.length) {
+if (smart && u.bn) {
+// B以上: 大隊の結束。同じ大隊の仲間が既に接している守備中隊を優先し、
+// 大隊の攻撃を一点に集める（距離2ヘックス分までの差なら結束を取る）。
+const engaged = (g) => state.units.some(v => onMap(v) && v!== u && v.side === u.side &&
+v.bn === u.bn && isCompany(v) && distance(v.col, v.row, g.col, g.row) === 1);
+pool.sort((a, b) => (distance(u.col, u.row, a.col, a.row) - (engaged(a)? 2: 0)) -
+(distance(u.col, u.row, b.col, b.row) - (engaged(b)? 2: 0)));
+} else {
 pool.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row));
+}
 goal = pool[0];
 } else goal = nearestFoe(u);
 }
@@ -1404,6 +1568,13 @@ const t = terrainAt(c, r);
 let s = dGoal * 100 + t.cost - t.def * 2;
 if (dGoal > 1 && inEnemyZoc(c, r, u.side)) s += 15;
 if (SCENARIO.map[r][c] === "t" &&!unitAt(c, r)) s -= 25; // 空いた築城線ヘックスを抜ける
+// B以上: 縦隊のまま戦闘敵の2ヘックス以内には止まらない。接敵したまま
+// 展開に手番を費やす形を避け、手前で止まって展開してから当たる。
+if (smart && u.form === "column" && state.units.some(v => onMap(v) && v.side!== u.side &&
+isCompany(v) && distance(c, r, v.col, v.row) <= 2)) s += 10000;
+// A・予備温存中: 敵中隊・騎兵の4ヘックス以内には入らない（後方で待機）
+if (reserveHold && state.units.some(v => onMap(v) && v.side!== u.side &&
+isCompany(v) && distance(c, r, v.col, v.row) <= 4)) s += 10000;
 return s;
 }, { aspect: true});
 }
@@ -2871,6 +3042,12 @@ document.getElementById("start-game").addEventListener("click", () => {
   state.player = document.querySelector('input[name="side"]:checked').value;
   const crEl = document.querySelector('input[name="cmdrange"]:checked');
   if (crEl && CMD_RANGES[crEl.value]) cmdRange = CMD_RANGES[crEl.value];
+  const dfEl = document.querySelector('input[name="difficulty"]:checked');
+  if (dfEl && AI_LEVEL_NAMES[dfEl.value]) {
+    AI_LEVEL.sweden = dfEl.value;
+    AI_LEVEL.russia = dfEl.value;
+    try { localStorage.setItem(DIFFICULTY_LS_KEY, dfEl.value); } catch (e) { /* 保存できなくてもこの回は効く */ }
+  }
   updateUnitArt(null); // 未選択時のイラストを選んだ陣営の歩兵絵に合わせる
   try {
     if (typeof Snd !== "undefined" && Snd) {
@@ -2888,6 +3065,16 @@ document.getElementById("start-game").addEventListener("click", () => {
   initGame();
   kickoff();
 });
+// 保存済みのAI難易度を開始画面の選択と実効難易度に復元する（音量と同じ流儀）
+try {
+  const savedDiff = localStorage.getItem(DIFFICULTY_LS_KEY);
+  if (savedDiff && AI_LEVEL_NAMES[savedDiff]) {
+    AI_LEVEL.sweden = savedDiff;
+    AI_LEVEL.russia = savedDiff;
+    const dEl = document.querySelector(`input[name="difficulty"][value="${savedDiff}"]`);
+    if (dEl) dEl.checked = true;
+  }
+} catch (e) { /* 保存が使えない環境では既定のB */ }
 refreshSoundUi();
 initGame();
 requestAnimationFrame(animate);
