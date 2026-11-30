@@ -11,9 +11,10 @@
 // - 歩兵中隊は横隊／縦隊／方陣を切替可能。隊形変更は移動力が最大（未使用）
 // のときだけ可能で、変更すると移動力を全て使い切る（少しでも移動した後は
 // 変更不可。射撃・白兵など移動以外の行動は従来どおり）。横隊は射撃最大・
-// 側面に弱く、縦隊は移動・旋回が速く突撃向きだが射撃は半減する。方陣は
-// 全方向が正面扱いで対騎兵に強いが、移動できず、射撃は一面分のみで、
-// 密集隊形のため砲撃に弱い。
+// 側面に弱い。縦隊は移動専用の隊形で（第11版）、移動・旋回が速い代わりに
+// 白兵・ゴーポーを開始できず、射撃は有効戦力の1/4しか使えない。ゴーポーは
+// 横隊からのみ宣言できる。方陣は全方向が正面扱いで対騎兵に強いが、移動
+// できず、射撃は一面分のみで、密集隊形のため砲撃に弱い。
 // - 銃兵中隊の射撃は射程2・正面の扇形内のみ。砲兵は射程10・正面の扇形内のみ。
 // - 大隊長が健在で近くにいる（または将軍が近くにいる）中隊は「指揮下」にあり、
 // 隊形の乱れが回復し、ゴーポーへの士気も堅くなる。
@@ -365,7 +366,6 @@ if (unit.side === "sweden" && isInfantry(unit)) {
 s += 1; // ゴー・ポー（突撃戦術）の教義
 if (defender && SCENARIO.map[defender.row][defender.col] === "t") s += 1; // 束柴で壕を埋めての強襲
 }
-if (isInfantry(unit) && unit.form === "column") s += 1; // 縦隊突撃の衝撃
 if (unit.type === "pike") {
 s += 1; // パイクの森の白兵
 if (defender && defender.type === "cav") s += 1; // 対騎兵
@@ -394,7 +394,7 @@ return Math.max(1, s);
 // 銃兵中隊の射撃力
 function fireStrength(attacker, defender) {
 let s = attacker.str;
-if (attacker.form === "column") s = Math.ceil(s / 2); // 縦隊は半分しか撃てない
+if (attacker.form === "column") s = Math.floor(s / 4); // 縦隊は移動専用で、先頭の一部しか撃てない（第11版：有効戦力の1/4・切り捨て。方陣の半分より弱い）
 else if (attacker.form === "square") s = Math.floor(s / 2); // 方陣は一面分しか撃てない（半分以下）
 if (distance(attacker.col, attacker.row, defender.col, defender.row) >= 2) s -= 1; // 遠距離
 if (attacker.quality === 0) s -= 1; // 新兵の斉射は乱れる
@@ -511,6 +511,12 @@ u.attacked || (u.disorderTurns || 0) > 0) {
 setGapaArmed(false);
 return;
 }
+if (u.form!== "line") { // ゴーポーは横隊からのみ（第11版）
+log("　ゴーポーは横隊からのみ宣言できます（縦隊は移動専用、方陣からは宣言できません）。");
+setGapaArmed(false);
+draw();
+return;
+}
 sfx("tap");
 setGapaArmed(!state.gapaArmed);
 draw();
@@ -618,7 +624,17 @@ rearAlign = asp === "rear"? 3: asp === "flank"? 1: 0;
 }
 return distance(hex[0], hex[1], attacker.col, attacker.row) * 4 + rearAlign;
 }
+// 白兵戦を開始できるか（隣接していることが前提）。縦隊の歩兵は移動専用の
+// 隊形のため白兵を開始できない（第11版）。騎兵・指揮官・横隊／方陣の歩兵は
+// 従来どおり開始できる。守備側の隊形は問わない（方陣への攻撃も可）。
+function canMelee(attacker, defender) {
+if (!attacker ||!defender) return false;
+if (distance(attacker.col, attacker.row, defender.col, defender.row)!== 1) return false;
+if (isInfantry(attacker) && attacker.form === "column") return false;
+return true;
+}
 function resolveCombat(attacker, defender) {
+if (isInfantry(attacker) && attacker.form === "column") return; // 縦隊からは白兵を開始できない（安全網。通常は canMelee で判定する）
 const { aStr, dStr, aspect} = facingAdjusted(attacker, defender);
 const ratio = aStr / dStr;
 const die = 1 + Math.floor(Math.random() * 6);
@@ -736,7 +752,9 @@ if (attacker.side!== "sweden" ||!isInfantry(attacker)) return false;
 if (attacker.attacked || (attacker.disorderTurns || 0) > 0) return false;
 if (distance(attacker.col, attacker.row, defender.col, defender.row)!== 1) return false;
 const dir = dirBetween(attacker.col, attacker.row, defender.col, defender.row);
-return dir >= 0 && (attacker.form === "square" || relOffset(attacker.face, dir) <= 1); // 方陣は全方向が正面
+// 第11版: ゴーポーは横隊からのみ宣言できる。縦隊（移動専用）からは不可、
+// 方陣からも不可（方陣の通常白兵は従来どおり可能）。
+return dir >= 0 && attacker.form === "line" && relOffset(attacker.face, dir) <= 1;
 }
 // 結束: 攻撃中隊と同じ大隊の別の中隊が、目標に隣接していれば +1
 function gapaCohesion(attacker, defender) {
@@ -978,7 +996,7 @@ step();
 function bestAttackTarget(u) {
 const foeSide = enemyOf(u);
 const foes = state.units.filter(v => onMap(v) && v.side === foeSide &&
-distance(u.col, u.row, v.col, v.row) === 1 && u.type!== "art");
+u.type!== "art" && canMelee(u, v)); // 縦隊の歩兵は白兵を開始できない（第11版）
 if (!foes.length) return null;
 let best = null, bestScore = -Infinity;
 for (const v of foes) {
@@ -1264,6 +1282,8 @@ if (foe && effectiveRatio(u, foe) >= 0.9) resolveCombat(u, foe);
 // - 反撃は、堡塁線の内側（突破線 breachRow より内側）に入った敵に対して
 //   だけ行い、線の外（南側）へは追撃しない。
 // - その場の射撃・隣接白兵は通常どおり行う（前進はしない）。
+// - 移動は縦隊・守備は横隊（第11版）: 担当ヘックスから遠く離れた歩兵は
+//   縦隊で移動し、担当ヘックスに着いたら横隊に展開してから射撃する。
 // 欠け埋めの申し送り（どの予備がどの欠けに向かっているか）を掃除する
 function pruneGapClaims() {
 for (const k of Object.keys(state.gapClaims)) {
@@ -1302,6 +1322,25 @@ return [u.postCol, u.postRow];
 }
 function aiActivateRusHoldInf(u) {
 if (u.guard) aiFaceNearest(u, 99); // 第1線は常に最も近い脅威を向く
+// 第11版: 移動は縦隊・守備は横隊。担当ヘックスに着いた縦隊の歩兵は
+// 横隊に展開してから射撃する（隊形変更は移動力を全て使うため、展開は
+// 移動の次の活性化になる）。担当から遠い横隊の歩兵は、まず縦隊に
+// 変わってから移動する（変更した活性化は移動できない）。
+const post0 = rusPostFor(u);
+const atPost = post0 && u.col === post0[0] && u.row === post0[1];
+if (u.form === "column") {
+if (atPost) {
+aiSetForm(u, "line");
+tryAttackInPlace(u, false); // 展開後の射撃（横隊なので隣接白兵も可）
+return;
+}
+// 移動中はそのまま担当ヘックスへ向かう（下の処理に任せる。縦隊でも
+// 射撃は1/4で可能だが、白兵は開始できない）
+} else if (u.form === "line" && post0 &&!atPost &&
+distance(u.col, u.row, post0[0], post0[1]) >= 4 &&!bestAttackTarget(u)) {
+aiSetForm(u, "column");
+return;
+}
 // 内側に入った敵への反撃: 隣接する敵がいない場合に限り、近い内側の敵へ
 // 寄って迎え撃つ。移動先は築城線の外（南側、14行以南）には出ない。
 const inside = nearestFoe(u, v => isCompany(v) && v.row <= SCENARIO.breachRow);
@@ -1325,15 +1364,16 @@ tryAttackInPlace(u, false);
 }
 
 // ---------- スウェーデン歩兵AI ----------
-// 方針: 縦隊で接近し、近づけば横隊に展開（銃兵）。パイクは縦隊のまま突撃する。
+// 方針: 縦隊で接近し、近づけば横隊に展開してから攻撃する（銃兵・パイク
+// とも。第11版で縦隊は移動専用になり、縦隊のままでは突撃できない）。
 // 自分の正面帯の守備中隊を狙い、線を越えたら野営地の将軍・予備を狙う。
 function aiActivateSweInf(u) {
 const foe0 = nearestFoe(u);
 const d0 = foe0? distance(u.col, u.row, foe0.col, foe0.row): 99;
-if (u.type === "mus") {
-if (d0 <= 5 && u.form === "column") aiSetForm(u, "line");
-else if (d0 > 6 && u.form === "line") aiSetForm(u, "column");
-} else if (u.form === "line") aiSetForm(u, "column");
+// 第11版: 敵に近づいたら横隊に展開する。隊形変更は移動力を全て使うため、
+// 展開した活性化はそのまま待機し、次の活性化で前進・突撃する。
+if (u.form === "column" && d0 <= 5) { aiSetForm(u, "line"); return;}
+if (u.form === "line" && d0 > 6) aiSetForm(u, "column"); // 遠ければ縦隊で接近し直す（変更した活性化は移動できない）
 if (tryAttackInPlace(u, true)) return;
 // 目標選定
 let goal = null;
@@ -1367,10 +1407,8 @@ if (SCENARIO.map[r][c] === "t" &&!unitAt(c, r)) s -= 25; // 空いた築城線�
 return s;
 }, { aspect: true});
 }
-if (u.type === "mus" && u.form === "column") {
-const f2 = nearestFoe(u);
-if (f2 && distance(u.col, u.row, f2.col, f2.row) <= 4) aiSetForm(u, "line");
-}
+// 移動した後は隊形変更できない（移動力が最大でないため）。縦隊のまま
+// 近づいた場合は、次の活性化の冒頭で横隊に展開する。
 tryAttackInPlace(u, true);
 }
 
@@ -1571,7 +1609,7 @@ function showUnitInfo(u, col, row) {
   if (u) {
     const t = terrainAt(u.col, u.row);
     const formNote = isInfantry(u)
-      ? (u.form === "line" ? "横隊（射撃最大・旋回遅・側面に弱い）" : u.form === "column" ? "縦隊（移動力+3・難地形に速い・旋回速・射撃半減・突撃+1）" : "方陣（全方向が正面・対騎兵に強い・移動不可・射撃は一面分・砲撃に弱い）")
+      ? (u.form === "line" ? "横隊（射撃最大・ゴーポー可・旋回遅・側面に弱い）" : u.form === "column" ? "縦隊（移動専用：移動力+3・難地形に速い・旋回速・白兵／ゴーポー不可・射撃1/4）" : "方陣（全方向が正面・対騎兵に強い・移動不可・射撃は一面分・砲撃に弱い）")
       : "—";
     el.innerHTML = `<strong>${u.name}</strong>（${sideLabel(u.side)}・${TYPE_NAMES[u.type]}${u.bnName ? "／" + u.bnName : ""}）<br>` +
       `戦力 ${u.str} / ${u.maxStr}（攻撃時 ${attackStrength(u)}・防御時 ${defenseStrength(u)}${u.type === "mus" ? `・射撃力 ${fireStrength(u, u)}` : ""}）<br>` +
@@ -1619,6 +1657,11 @@ function onTap(ev) {
         return;
       }
     } else if (distance(sel.col, sel.row, c, r) === 1) {
+      if (isInfantry(sel) && sel.form === "column") { // 縦隊からは突撃できない（第11版）
+        log("　縦隊からは突撃できません。横隊に展開してから攻撃してください。");
+        draw();
+        return;
+      }
       resolveCombat(sel, clicked);
       afterAction(sel, c, r);
       return;
@@ -2564,7 +2607,7 @@ function draw(now) {
       if (!onMap(u) || u.side === state.player) continue;
       const sel = state.selected;
       const inRange = sel.type === "art" ? canBombard(sel, u)
-        : distance(sel.col, sel.row, u.col, u.row) === 1 || (sel.type === "mus" && canFire(sel, u));
+        : canMelee(sel, u) || (sel.type === "mus" && canFire(sel, u));
       if (!inRange) continue;
       const { x, y } = center(u.col, u.row);
       ctx.beginPath();
