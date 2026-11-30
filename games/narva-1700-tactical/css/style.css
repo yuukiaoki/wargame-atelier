@@ -196,3 +196,12 @@ button#volume-btn { margin-left: 6px; }
   border-color: #1d4e89;
 }
 .card button { margin-top: 12px; font-size: 16px; padding: 10px 22px; }
+
+/* 開始画面の陣営イラスト */
+#start-overlay .card label img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 0 0 6px;
+}

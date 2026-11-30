@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>ナルヴァ 1700・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261130-tac12">
+<link rel="stylesheet" href="css/style.css?v=20261130-tac13">
 </head>
 <body>
 <header>
-  <h1>ナルヴァ 1700・戦術級 v0.11</h1>
+  <h1>ナルヴァ 1700・戦術級 v0.12</h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 20</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -66,13 +66,13 @@
 
 <div id="start-overlay">
   <div class="card">
-    <h2>ナルヴァ 1700・戦術級 v0.11</h2>
+    <h2>ナルヴァ 1700・戦術級 v0.12</h2>
     <p>1700年11月30日（グレゴリオ暦）。大北方戦争の初戦。18歳のカール12世率いるスウェーデンの救援軍は、ナルヴァを包囲するロシア軍（ド・クロワ指揮）の環状築城線に、吹雪の中から強襲をかけた。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。大隊は銃兵中隊とパイク中隊の混成で編成され（スウェーデン大隊は両翼が銃兵・中央がパイク）、大隊長と将軍の指揮が士気と回復を左右します。歩兵中隊は横隊／縦隊／方陣を切り替えられます。縦隊は移動専用で、突撃するには横隊への展開が必要です。地図は90度回転して表示しており、画面の上方向が史実の東（ナロヴァ川方向）に当たります。スウェーデン軍は下から上へ攻め上がります。</p>
     <p><strong>目的</strong>：スウェーデン軍は築城線を突破し、ロシア軍を崩壊させて包囲を解く。ロシア軍は線を守り切り、強襲を撃退する。ロシア軍の損害が蓄積すると「総崩れ」が始まり、兵は上部左のカンペルホルム橋へ殺到する。橋を渡れるのは1ターンに5ユニットまでで、殺到しすぎると橋が落ちることもある。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
     <h3>指揮する軍</h3>
-    <label><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 数で劣る救援軍の中隊を操り、縦隊の機動と横隊からのゴーポーで築城線を破る。第3ターンからの吹雪は味方する</label>
-    <label><input type="radio" name="side" value="russia"> ロシア軍でプレイ — 築城線と大砲と数で強襲を迎え撃ち、予備の近衛連隊で反撃する。線が破られれば退路は橋ひとつ。崩壊を防ぎ、損害を抑えよ</label>
+    <label><img src="images/carolean-march.webp" alt="吹雪の中を行進するカロリン兵"><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 数で劣る救援軍の中隊を操り、縦隊の機動と横隊からのゴーポーで築城線を破る。第3ターンからの吹雪は味方する</label>
+    <label><img src="images/russian-line.webp" alt="環状築城線の前で戦列を組むロシア銃兵"><input type="radio" name="side" value="russia"> ロシア軍でプレイ — 築城線と大砲と数で強襲を迎え撃ち、予備の近衛連隊で反撃する。線が破られれば退路は橋ひとつ。崩壊を防ぎ、損害を抑えよ</label>
     <h3>指揮範囲</h3>
     <label><input type="radio" name="cmdrange" value="narrow"> 狭め — 大隊長2／将軍4／総司令官6ヘックス。指揮が届きにくく、大隊長を前線近くに置く運用が重要になる</label>
     <label><input type="radio" name="cmdrange" value="standard" checked> 標準 — 大隊長3／将軍6／総司令官8ヘックス</label>
@@ -98,8 +98,8 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261130-tac12"></script>
-<script src="js/sound.js?v=20261130-tac12"></script>
-<script src="js/game.js?v=20261130-tac12"></script>
+<script src="js/scenario.js?v=20261130-tac13"></script>
+<script src="js/sound.js?v=20261130-tac13"></script>
+<script src="js/game.js?v=20261130-tac13"></script>
 </body>
 </html>
