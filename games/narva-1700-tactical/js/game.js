@@ -1514,6 +1514,27 @@ function zoomAt(px, py, factor) {
   clampView();
   draw();
 }
+// 矢印キー: 表示位置を1ヘックス分ずつ動かす。(dx, dy) は画面の向きへの
+// 移動量（ヘックス単位）で、盤面の内容は逆向きにずれる。
+function panView(dx, dy) {
+  const step = HEX_SIZE * view.k;
+  view.tx -= dx * step;
+  view.ty -= dy * step;
+  clampView();
+  draw();
+}
+// 選択ユニットが画面外にあるとき、見える位置まで表示を寄せる（キー巡回用）
+function ensureUnitVisible(u) {
+  const canvas = document.getElementById("map");
+  const pt = center(u.col, u.row);
+  const px = pt.x * view.k + view.tx, py = pt.y * view.k + view.ty;
+  const m = HEX_SIZE * view.k + 4;
+  if (px < m) view.tx += m - px;
+  else if (px > canvas.width - m) view.tx -= px - (canvas.width - m);
+  if (py < m) view.ty += m - py;
+  else if (py > canvas.height - m) view.ty -= py - (canvas.height - m);
+  clampView();
+}
 // イベント座標 → キャンバスピクセル座標
 function canvasPoint(ev) {
   const canvas = (ev.target && ev.target.getBoundingClientRect)
@@ -1604,7 +1625,41 @@ function onPointerCancel(ev) {
   activePointers.delete(ev.pointerId);
   if (activePointers.size === 0) gesture = null;
 }
+// ---------- ユニット情報欄のイラスト（兵科×陣営で出し分け） ----------
+const UNIT_ART = {
+  inf: { sweden: "images/carolean-march.webp", russia: "images/russian-line.webp" },
+  art: { sweden: "images/artillery-battery.webp", russia: "images/russian-artillery.webp" },
+  cav: { sweden: "images/cavalry-charge.webp", russia: "images/russian-cavalry.webp" },
+};
+const UNIT_ART_ALT = {
+  "images/carolean-march.webp": "吹雪の中を行進するカロリン兵",
+  "images/russian-line.webp": "環状築城線の前で戦列を組むロシア銃兵",
+  "images/artillery-battery.webp": "砲撃するスウェーデン砲兵",
+  "images/russian-artillery.webp": "砲撃するロシア砲兵",
+  "images/cavalry-charge.webp": "突撃するスウェーデン騎兵",
+  "images/russian-cavalry.webp": "ロシア竜騎兵",
+};
+// 表示すべきイラストのパス。u が無ければ選択中ユニット、それも無ければ
+// プレイヤー側の歩兵絵。歩兵（mus/pike）と指揮官（gen/cmd）は陣営の歩兵絵、
+// 砲兵・騎兵は兵科×陣営の絵を使う。
+function unitArtSrc(u) {
+  const target = u || state.selected;
+  if (!target) return UNIT_ART.inf[state.player] || UNIT_ART.inf.sweden;
+  if (target.type === "art") return UNIT_ART.art[target.side];
+  if (target.type === "cav") return UNIT_ART.cav[target.side];
+  return UNIT_ART.inf[target.side];
+}
+function updateUnitArt(u) {
+  const img = document.getElementById("unit-art");
+  if (!img) return;
+  const src = unitArtSrc(u);
+  if (img.getAttribute("src") !== src) {
+    img.src = src;
+    img.alt = UNIT_ART_ALT[src] || "";
+  }
+}
 function showUnitInfo(u, col, row) {
+  updateUnitArt(u);
   const el = document.getElementById("unit-detail");
   if (u) {
     const t = terrainAt(u.col, u.row);
@@ -1634,6 +1689,52 @@ function afterAction(sel, c, r) {
   state.selected = onMap(sel) ? sel : null;
   showUnitInfo(state.selected, c, r);
   updateStatus();
+  draw();
+}
+// ユニットを選択する共通処理（タップ選択と N／Tab キーの巡回で共用する）
+function selectUnit(u) {
+  state.selected = u;
+  setGapaArmed(false);
+  sfx("tap");
+  state.reachable = (!u.attacked && u.mpLeft > 0) ? computeReachable(u) : new Map();
+  showUnitInfo(u);
+}
+// 選択を解除して「何も選んでいない」状態に戻す（Escキー）
+function clearSelection() {
+  state.selected = null;
+  setGapaArmed(false);
+  state.reachable = new Map();
+  showUnitInfo(null);
+  draw();
+}
+// そのフェイズでまだ行動を終えていないユニットか。行動済みの判定は既存の
+// 状態管理（moved／attacked／mpLeft、ターン開始時に advancePhase で初期化）
+// に合わせる: 攻撃すると attacked が立ち（描画でも attacked のユニットを
+// 行動済みとして薄く表示している）、移動で移動力を使い切ると mpLeft が
+// 0 になる。移動力が残っているか、まだ移動していない（方陣など移動力0の
+// ユニットを含む）ものは未行動として扱う。
+function unitPending(u) {
+  return !u.attacked && (u.mpLeft > 0 || !u.moved);
+}
+// N／Tabキー: 未行動の自軍ユニットを、state.units の並び順で巡回選択する。
+// 全て行動済みなら生存ユニット全体を巡回する。dir>0 で次、dir<0 で逆順。
+function selectNextUnit(dir) {
+  if (state.phase !== state.player || state.busy) return;
+  const mine = state.units.filter((u) => onMap(u) && u.side === state.player);
+  if (!mine.length) return;
+  let pool = mine.filter(unitPending);
+  if (!pool.length) pool = mine;
+  const cur = state.selected ? state.units.indexOf(state.selected) : -1;
+  let next = null;
+  if (dir > 0) {
+    next = pool.find((u) => state.units.indexOf(u) > cur) || pool[0];
+  } else {
+    const before = pool.filter((u) => state.units.indexOf(u) < (cur < 0 ? state.units.length : cur));
+    next = before.length ? before[before.length - 1] : pool[pool.length - 1];
+  }
+  if (!next) return;
+  selectUnit(next);
+  ensureUnitVisible(next);
   draw();
 }
 function onTap(ev) {
@@ -1688,11 +1789,7 @@ function onTap(ev) {
     return;
   }
   if (clicked && clicked.side === state.player) {
-    state.selected = clicked;
-    setGapaArmed(false);
-    sfx("tap");
-    state.reachable = (!clicked.attacked && clicked.mpLeft > 0) ? computeReachable(clicked) : new Map();
-    showUnitInfo(clicked);
+    selectUnit(clicked);
   } else {
     state.selected = clicked && clicked.side !== state.player ? state.selected : null;
     if (!clicked) { state.reachable = new Map(); }
@@ -2641,14 +2738,14 @@ function refreshSoundUi() {
   let on = true;
   try { if (typeof Snd !== "undefined" && Snd) on = Snd.isOn(); } catch (e) { /* 既定はオン表示 */ }
   const btn = document.getElementById("sound-toggle");
-  if (btn) btn.textContent = on ? "🔊 音オン" : "🔇 音オフ";
+  if (btn) btn.textContent = on ? "🔊 音オン（M）" : "🔇 音オフ（M）";
   const chk = document.getElementById("sound-check");
   if (chk) chk.checked = on;
   // 音量ボタンと開始画面の音量ラジオを、現在の音量段階に合わせる
   try {
     if (typeof Snd !== "undefined" && Snd && Snd.volumeName) {
       const vb = document.getElementById("volume-btn");
-      if (vb) vb.textContent = "🔉 音量：" + Snd.volumeName();
+      if (vb) vb.textContent = "🔉 音量：" + Snd.volumeName() + "（V）";
       if (typeof document.querySelectorAll === "function" && Snd.volumeIndex) {
         const idx = Snd.volumeIndex();
         document.querySelectorAll('input[name="volume"]').forEach((el) => {
@@ -2667,16 +2764,19 @@ document.getElementById("map").addEventListener("wheel", (ev) => {
   const p = canvasPoint(ev);
   zoomAt(p.x, p.y, ev.deltaY < 0 ? 1.12 : 1 / 1.12);
 }, { passive: false });
-document.getElementById("zoom-in").addEventListener("click", () => {
+// 拡大／縮小（ボタンと +/- キーで共用）
+function zoomInView() {
   sfx("click");
   const c = document.getElementById("map");
   zoomAt(c.width / 2, c.height / 2, 1.3);
-});
-document.getElementById("zoom-out").addEventListener("click", () => {
+}
+function zoomOutView() {
   sfx("click");
   const c = document.getElementById("map");
   zoomAt(c.width / 2, c.height / 2, 1 / 1.3);
-});
+}
+document.getElementById("zoom-in").addEventListener("click", zoomInView);
+document.getElementById("zoom-out").addEventListener("click", zoomOutView);
 document.getElementById("zoom-fit").addEventListener("click", () => { sfx("tap"); resetView(); });
 document.getElementById("end-phase").addEventListener("click", endPhase);
 document.getElementById("rot-left").addEventListener("click", () => rotateSelected(1));
@@ -2685,11 +2785,47 @@ document.getElementById("gapa-toggle").addEventListener("click", toggleGapa);
 document.getElementById("form-line").addEventListener("click", () => formSelectedTo("line"));
 document.getElementById("form-column").addEventListener("click", () => formSelectedTo("column"));
 document.getElementById("form-square").addEventListener("click", () => formSelectedTo("square"));
+// 開始画面（start-overlay）か終了画面（end-overlay）が表示されているか。
+// 表示中はキーボードショートカットを全て無効にする。
+function anyOverlayOpen() {
+  const so = document.getElementById("start-overlay");
+  if (so && so.style.display !== "none") return true;
+  const eo = document.getElementById("end-overlay");
+  if (eo && eo.classList && !eo.classList.contains("hidden")) return true;
+  return false;
+}
+// ---------- キーボードショートカット ----------
+// Q: 左旋回 / E: 右旋回 / G: ゴーポー切替 / F: 隊形サイクル（従来から）
+// 1: 横隊 / 2: 縦隊 / 3: 方陣 / Space: フェイズ終了
+// N・Tab: 次の未行動ユニット（Shiftで逆順） / Esc: 選択解除
+// +: 拡大 / -: 縮小 / 0: 全体表示 / 矢印キー: マップを1ヘックスずつパン
+// M: 音オン／オフ / V: 音量サイクル
+// Ctrl／Cmd／Alt との同時押しはブラウザ操作として無視する（Shiftは逆順用）。
 document.addEventListener("keydown", (ev) => {
-  if (ev.key === "q" || ev.key === "Q") rotateSelected(1);
-  else if (ev.key === "e" || ev.key === "E") rotateSelected(-1);
-  else if (ev.key === "g" || ev.key === "G") toggleGapa();
-  else if (ev.key === "f" || ev.key === "F") formSelected();
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (anyOverlayOpen()) return;
+  const k = ev.key;
+  const lk = k && k.length === 1 ? k.toLowerCase() : k;
+  if (lk === "q") rotateSelected(1);
+  else if (lk === "e") rotateSelected(-1);
+  else if (lk === "g") toggleGapa();
+  else if (lk === "f") formSelected();
+  else if (k === "1") formSelectedTo("line");
+  else if (k === "2") formSelectedTo("column");
+  else if (k === "3") formSelectedTo("square");
+  else if (k === " ") { ev.preventDefault(); endPhase(); }
+  else if (k === "Tab") { ev.preventDefault(); selectNextUnit(ev.shiftKey ? -1 : 1); }
+  else if (lk === "n") selectNextUnit(ev.shiftKey ? -1 : 1);
+  else if (k === "Escape") clearSelection();
+  else if (k === "+") zoomInView();
+  else if (k === "-") zoomOutView();
+  else if (k === "0") { sfx("tap"); resetView(); }
+  else if (k === "ArrowUp") { ev.preventDefault(); panView(0, -1); }
+  else if (k === "ArrowDown") { ev.preventDefault(); panView(0, 1); }
+  else if (k === "ArrowLeft") { ev.preventDefault(); panView(-1, 0); }
+  else if (k === "ArrowRight") { ev.preventDefault(); panView(1, 0); }
+  else if (lk === "m") toggleSound();
+  else if (lk === "v") cycleVolume();
 });
 document.getElementById("restart").addEventListener("click", () => { sfx("tap"); initGame(); showUnitInfo(null); kickoff(); });
 document.getElementById("again").addEventListener("click", () => {
@@ -2699,24 +2835,28 @@ document.getElementById("again").addEventListener("click", () => {
   showUnitInfo(null);
   kickoff();
 });
-document.getElementById("sound-toggle").addEventListener("click", () => {
+// 音オン／オフ切替（ボタンと M キーで共用）
+function toggleSound() {
   try {
     if (typeof Snd !== "undefined" && Snd) { Snd.unlock(); Snd.toggle(); }
   } catch (e) { /* 音響の失敗は無視する */ }
   refreshSoundUi();
   sfx("tap");
-});
+}
+document.getElementById("sound-toggle").addEventListener("click", toggleSound);
 document.getElementById("sound-check").addEventListener("change", (ev) => {
   try { if (typeof Snd !== "undefined" && Snd) Snd.setOn(ev.target.checked); } catch (e) { /* 音響の失敗は無視する */ }
   refreshSoundUi();
 });
-document.getElementById("volume-btn").addEventListener("click", () => {
+// 音量サイクル（ボタンと V キーで共用）
+function cycleVolume() {
   try {
     if (typeof Snd !== "undefined" && Snd) { Snd.unlock(); Snd.cycleVolume(); }
   } catch (e) { /* 音響の失敗は無視する */ }
   refreshSoundUi();
   sfx("click"); // 新しい音量で軽く鳴らし、目安にする
-});
+}
+document.getElementById("volume-btn").addEventListener("click", cycleVolume);
 try {
   if (typeof document.querySelectorAll === "function") {
     document.querySelectorAll('input[name="volume"]').forEach((el) => {
@@ -2731,6 +2871,7 @@ document.getElementById("start-game").addEventListener("click", () => {
   state.player = document.querySelector('input[name="side"]:checked').value;
   const crEl = document.querySelector('input[name="cmdrange"]:checked');
   if (crEl && CMD_RANGES[crEl.value]) cmdRange = CMD_RANGES[crEl.value];
+  updateUnitArt(null); // 未選択時のイラストを選んだ陣営の歩兵絵に合わせる
   try {
     if (typeof Snd !== "undefined" && Snd) {
       const chk = document.getElementById("sound-check");

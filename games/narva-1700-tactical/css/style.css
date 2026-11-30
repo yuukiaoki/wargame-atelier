@@ -85,6 +85,14 @@ canvas#map {
   padding-left: 8px;
 }
 #unit-detail { margin: 0; font-size: 14px; line-height: 1.6; }
+#unit-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 0 0 8px;
+  background: #dde3e8;
+}
 #controls { display: flex; gap: 8px; flex-wrap: wrap; }
 button {
   font-size: 15px;

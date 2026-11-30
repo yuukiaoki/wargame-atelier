@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>ナルヴァ 1700・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261130-tac13">
+<link rel="stylesheet" href="css/style.css?v=20261130-tac15">
 </head>
 <body>
 <header>
-  <h1>ナルヴァ 1700・戦術級 v0.12</h1>
+  <h1>ナルヴァ 1700・戦術級 v0.14</h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 20</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -16,8 +16,8 @@
     <span id="morale-info"></span>
     <span id="bridge-info"></span>
   </div>
-  <button id="sound-toggle" type="button">🔊 音オン</button>
-  <button id="volume-btn" type="button">🔉 音量：中</button>
+  <button id="sound-toggle" type="button">🔊 音オン（M）</button>
+  <button id="volume-btn" type="button">🔉 音量：中（V）</button>
 </header>
 
 <main>
@@ -27,19 +27,20 @@
   <aside id="panel">
     <section id="unit-info">
       <h2>ユニット情報</h2>
+      <img id="unit-art" src="images/carolean-march.webp" alt="吹雪の中を行進するカロリン兵">
       <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>1ヘックス＝1中隊。ユニットは棒で表示され、横隊は正面と直交する横棒、縦隊は正面に沿う縦棒です。棒の小さな旗は所属大隊（連隊）の連隊旗、透けた文字は指揮官名（大隊名）です。自軍ユニットを選ぶと移動できるヘックスが光ります（オレンジ色は旋回コスト込みの経路）。黄の楔がユニットの向きで、正面は楔の先にある2ヘックスです。Q（左）／E（右）キーか旋回ボタンで向きを変えられます。歩兵中隊は隊形ボタンか F キーで横隊／縦隊／方陣を切り替えられます（移動力が最大のときだけ変更でき、変更すると移動力を使い切ります。移動した後は変更できません）。方陣は全方向が正面で騎兵に強い代わり、移動できず、射撃は一面分のみで、砲撃には弱くなります。銃兵中隊は射程2・正面の扇形内の敵を射撃でき、砲兵は射程10まで砲撃できます。指揮官を選ぶと指揮範囲が青く表示されます。スウェーデン歩兵中隊は「ゴーポー突撃（G）」も宣言できます。<br>盤面は拡大・縮小ボタン／マウスホイール／ピンチで 0.5〜2.5 倍にズームでき、ドラッグでパンできます（タップ選択と競合しません）。「全体表示」で盤面全体に戻ります。</p>
     </section>
     <section id="controls">
-      <button id="end-phase" type="button">フェイズ終了</button>
+      <button id="end-phase" type="button">フェイズ終了（Space）</button>
       <button id="rot-left" type="button">↺ 左旋回（Q）</button>
       <button id="rot-right" type="button">右旋回（E）↻</button>
-      <button id="form-line" type="button">横隊にする</button>
-      <button id="form-column" type="button">縦隊にする</button>
-      <button id="form-square" type="button">方陣にする</button>
+      <button id="form-line" type="button">横隊にする（1）</button>
+      <button id="form-column" type="button">縦隊にする（2）</button>
+      <button id="form-square" type="button">方陣にする（3）</button>
       <button id="gapa-toggle" type="button">ゴーポー突撃（G）</button>
       <button id="zoom-in" type="button">拡大（＋）</button>
       <button id="zoom-out" type="button">縮小（－）</button>
-      <button id="zoom-fit" type="button">全体表示</button>
+      <button id="zoom-fit" type="button">全体表示（0）</button>
       <button id="restart" type="button">最初から</button>
     </section>
     <section id="legend">
@@ -66,7 +67,7 @@
 
 <div id="start-overlay">
   <div class="card">
-    <h2>ナルヴァ 1700・戦術級 v0.12</h2>
+    <h2>ナルヴァ 1700・戦術級 v0.14</h2>
     <p>1700年11月30日（グレゴリオ暦）。大北方戦争の初戦。18歳のカール12世率いるスウェーデンの救援軍は、ナルヴァを包囲するロシア軍（ド・クロワ指揮）の環状築城線に、吹雪の中から強襲をかけた。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。大隊は銃兵中隊とパイク中隊の混成で編成され（スウェーデン大隊は両翼が銃兵・中央がパイク）、大隊長と将軍の指揮が士気と回復を左右します。歩兵中隊は横隊／縦隊／方陣を切り替えられます。縦隊は移動専用で、突撃するには横隊への展開が必要です。地図は90度回転して表示しており、画面の上方向が史実の東（ナロヴァ川方向）に当たります。スウェーデン軍は下から上へ攻め上がります。</p>
     <p><strong>目的</strong>：スウェーデン軍は築城線を突破し、ロシア軍を崩壊させて包囲を解く。ロシア軍は線を守り切り、強襲を撃退する。ロシア軍の損害が蓄積すると「総崩れ」が始まり、兵は上部左のカンペルホルム橋へ殺到する。橋を渡れるのは1ターンに5ユニットまでで、殺到しすぎると橋が落ちることもある。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
@@ -85,6 +86,8 @@
       <label><input type="radio" name="volume" value="1" checked> 中</label>
       <label><input type="radio" name="volume" value="2"> 大</label>
     </p>
+    <h3>キーボードショートカット</h3>
+    <p class="note">Q／E：旋回　F：隊形切替　1／2／3：横隊／縦隊／方陣　G：ゴーポー宣言　Space：フェイズ終了　N／Tab：次の未行動ユニット（Shiftで逆順）　Esc：選択解除　＋／－：拡大／縮小　0：全体表示　矢印キー：マップ移動　M：音オン／オフ　V：音量切替</p>
     <button id="start-game" type="button">ゲーム開始</button>
     <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
   </div>
@@ -98,8 +101,8 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261130-tac13"></script>
-<script src="js/sound.js?v=20261130-tac13"></script>
-<script src="js/game.js?v=20261130-tac13"></script>
+<script src="js/scenario.js?v=20261130-tac15"></script>
+<script src="js/sound.js?v=20261130-tac15"></script>
+<script src="js/game.js?v=20261130-tac15"></script>
 </body>
 </html>
