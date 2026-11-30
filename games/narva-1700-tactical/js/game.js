@@ -8,8 +8,12 @@
 // ペア）。側面は ±90° の2ヘックス、背面は ±150° の2ヘックス。旋回は移動力
 // を消費し、コストは兵種と隊形で変わる（騎兵1・縦隊歩兵1・横隊銃兵2・
 // 横隊パイク3・砲兵4・指揮官0）。
-// - 歩兵中隊は横隊／縦隊を切替可能（移動力3消費）。横隊は射撃最大・側面に弱く、
-// 縦隊は移動・旋回が速く突撃向きだが射撃は半減する。
+// - 歩兵中隊は横隊／縦隊／方陣を切替可能。隊形変更は移動力が最大（未使用）
+// のときだけ可能で、変更すると移動力を全て使い切る（少しでも移動した後は
+// 変更不可。射撃・白兵など移動以外の行動は従来どおり）。横隊は射撃最大・
+// 側面に弱く、縦隊は移動・旋回が速く突撃向きだが射撃は半減する。方陣は
+// 全方向が正面扱いで対騎兵に強いが、移動できず、射撃は一面分のみで、
+// 密集隊形のため砲撃に弱い。
 // - 銃兵中隊の射撃は射程2・正面の扇形内のみ。砲兵は射程10・正面の扇形内のみ。
 // - 大隊長が健在で近くにいる（または将軍が近くにいる）中隊は「指揮下」にあり、
 // 隊形の乱れが回復し、ゴーポーへの士気も堅くなる。
@@ -25,7 +29,8 @@ const MUSKET_RANGE = 2; // 銃兵中隊の射程
 const BRIDGE = SCENARIO.bridge;
 const EAST_BANK = SCENARIO.eastBank;
 const BRIDGE_CAPACITY = 5; // 1ターンに橋を渡って脱出できるロシア軍ユニット数
-const FORM_COST = 3; // 隊形変更の移動力コスト
+// 隊形変更は固定コストを持たない。「移動力が最大（未使用）のときだけ変更でき、
+// 変更すると移動力を全て使い切る」方式（setForm / canChangeForm を参照）。
 
 // ---------- 兵種・向き ----------
 // 方向番号は neighbors() の並び（隣接ヘックス方向）と一致: 0=右 1=右上 2=左上
@@ -48,9 +53,11 @@ case "gen": return 10;
 return 8;
 }
 // 縦隊の移動力ボーナス（歩兵のみ）。横隊歩兵は平地を4ヘックス、縦隊歩兵は
-// ボーナス込みで平地を6ヘックス進めるのが全体の速度の目安。
-const COLUMN_MP_BONUS = 4;
+// ボーナス込みで平地を5ヘックス進めるのが全体の速度の目安（第10版で+4→+3に
+// 引き下げ。縦隊の移動力が高すぎたためのバランス調整）。
+const COLUMN_MP_BONUS = 3;
 function maxMpOf(u) {
+if (isInfantry(u) && u.form === "square") return 0; // 方陣は移動できない
 return u.mp + (isInfantry(u) && u.form === "column"? COLUMN_MP_BONUS: 0);
 }
 // 旋回（60°）1回のコスト。隊形と兵種で変わる。
@@ -58,6 +65,7 @@ function turnCostOf(unit) {
 if (unit.type === "cmd" || unit.type === "gen") return 0;
 if (unit.type === "cav") return 1;
 if (unit.type === "art") return 4;
+if (unit.form === "square") return 0; // 方陣は全方向が正面のため向きの意味がない
 if (unit.form === "column") return 1; // 縦隊の歩兵は身軽に回れる
 return unit.type === "pike"? 3: 2; // 横隊: パイクの森は重く、銃兵は中間
 }
@@ -138,6 +146,7 @@ if (diff > Math.PI) diff = Math.PI * 2 - diff;
 return diff <= Math.PI / 3 + 1e-6;
 }
 function attackAspect(attacker, defender) {
+if (defender.form === "square") return "front"; // 方陣に側面・背面はない（全方向が正面）
 const d = dirBetween(defender.col, defender.row, attacker.col, attacker.row);
 if (d < 0) return "front";
 return aspectOfOffset(relOffset(defender.face, d));
@@ -176,11 +185,13 @@ let dStr = defenseStrength(defender);
 const aspect = attackAspect(attacker, defender);
 if (aspect === "flank") { aStr += 1; dStr -= 1; if (attacker.type === "cav") aStr += 1;}
 else if (aspect === "rear") { aStr += 2; dStr -= 2; if (attacker.type === "cav") aStr += 1;}
+// 方陣は騎兵の突撃を受け止める隊形で、騎兵が方陣に白兵を挑むと攻-2
+if (defender.form === "square" && attacker.type === "cav") aStr -= 2;
 // 横隊の歩兵は側背面に弱い（戦列が崩れる）
 if (aspect!== "front" && isInfantry(defender) && defender.form === "line") dStr -= 1;
 const ownDir = dirBetween(attacker.col, attacker.row, defender.col, defender.row);
 if (ownDir >= 0) {
-const ownAspect = aspectOfOffset(relOffset(attacker.face, ownDir));
+const ownAspect = attacker.form === "square"? "front": aspectOfOffset(relOffset(attacker.face, ownDir));
 if (ownAspect === "flank") aStr -= 1;
 else if (ownAspect === "rear") aStr -= 2;
 }
@@ -202,7 +213,8 @@ breachNoted: false,
 collapse: false,
 bridgeDown: false,
 crossings: 0,
-winner: null
+winner: null,
+gapClaims: {}
 };
 
 // ---------- 座標ユーティリティ（odd-r オフセット座標） ----------
@@ -288,6 +300,12 @@ moved: false, attacked: false, mpLeft: baseMp(u), disorderTurns: 0, chargeDist: 
 form: (u.side === "sweden" && isInfantry(u))? "column": (u.form || "line")
 }));
 for (const u of state.units) u.mpLeft = maxMpOf(u); // 縦隊の移動力ボーナスを初期値にも反映
+// ロシア軍の担当ヘックス（初期配置）と、戦列（第1線）ヘックスの担当者表。
+// ロシア歩兵AI（保塁死守）の「担当へ戻る」「欠け埋め」で使う。
+for (const u of state.units) { u.postCol = u.col; u.postRow = u.row; }
+LINE_POST_OWNER = new Map(state.units.filter(u => u.side === "russia" && u.guard && isCompany(u))
+.map(u => [key(u.col, u.row), u.id]));
+state.gapClaims = {};
 bumpOcc();
 state.turn = 1;
 state.phase = "sweden";
@@ -336,6 +354,7 @@ state.collapse? "露軍：総崩れ": (state.shock > 0? `露軍の動揺：${sta
 document.getElementById("bridge-info").textContent =
 state.bridgeDown? "橋：崩落": `橋：健在（今ターンの脱出 ${state.crossings}/${BRIDGE_CAPACITY}）`;
 document.getElementById("end-phase").disabled = state.busy || state.phase!== state.player;
+refreshFormButtons();
 }
 
 // ---------- 戦力計算 ----------
@@ -376,6 +395,7 @@ return Math.max(1, s);
 function fireStrength(attacker, defender) {
 let s = attacker.str;
 if (attacker.form === "column") s = Math.ceil(s / 2); // 縦隊は半分しか撃てない
+else if (attacker.form === "square") s = Math.floor(s / 2); // 方陣は一面分しか撃てない（半分以下）
 if (distance(attacker.col, attacker.row, defender.col, defender.row) >= 2) s -= 1; // 遠距離
 if (attacker.quality === 0) s -= 1; // 新兵の斉射は乱れる
 if ((attacker.disorderTurns || 0) > 0) s -= 1;
@@ -453,14 +473,27 @@ unit.face = (unit.face + dir + 6) % 6;
 unit.moved = unit.mpLeft < maxMpOf(unit);
 return true;
 }
-// 隊形変更（横隊⇔縦隊）。歩兵中隊のみ、移動力3を消費する。
-function toggleForm(unit) {
-if (!isInfantry(unit) || unit.attacked || unit.mpLeft < FORM_COST) return false;
-unit.form = unit.form === "line"? "column": "line";
-unit.mpLeft += unit.form === "column"? COLUMN_MP_BONUS: -COLUMN_MP_BONUS;
-unit.mpLeft = Math.max(0, unit.mpLeft - FORM_COST);
-unit.moved = unit.mpLeft < maxMpOf(unit);
+// ---------- 隊形変更（横隊／縦隊／方陣） ----------
+// 第10版の最終仕様: 隊形変更は、そのユニットの移動力が最大（未使用）の
+// ときだけ可能で、変更すると移動力を全て使い切る。少しでも移動した後の
+// 隊形変更はできない。当時の軍では隊形変更だけでも動きが難しかったことへの
+// 対応で、Black Powder の「隊形変更は1回の移動を丸ごと使う」に倣う。
+// 射撃・白兵戦など移動以外の行動の可否は従来どおり（攻撃後は変更不可）。
+const FORM_NAMES = { line: "横隊", column: "縦隊", square: "方陣" };
+const FORM_ORDER = ["line", "column", "square"];
+function canChangeForm(unit) {
+return isInfantry(unit) && !unit.attacked && unit.mpLeft >= maxMpOf(unit);
+}
+function setForm(unit, form) {
+if (!canChangeForm(unit) || unit.form === form) return false;
+unit.form = form;
+unit.mpLeft = 0; // 変更で移動力を使い切る（方陣の最大移動力はもともと0）
+unit.moved = true;
 return true;
+}
+// Fキー用の循環変更: 次の隊形へ（横隊→縦隊→方陣→横隊）
+function toggleForm(unit) {
+return setForm(unit, FORM_ORDER[(FORM_ORDER.indexOf(unit.form) + 1) % FORM_ORDER.length]);
 }
 function setGapaArmed(v) {
 state.gapaArmed =!!v;
@@ -493,19 +526,37 @@ showUnitInfo(u);
 draw();
 }
 }
-function formSelected() {
+function formSelectedTo(form) {
 const u = state.selected;
 if (!u || state.phase!== state.player || state.busy || u.side!== state.player) return;
 if (!onMap(u)) return;
-if (toggleForm(u)) {
+if (setForm(u, form)) {
 sfx("tap");
 // スウェーデン軍ユニットの隊形変更では号令（男性の声の音声ファイル）を鳴らす。
 // この関数はプレイヤー操作専用で、AI の隊形変更（aiSetForm）は通らない。
-if (u.side === "sweden") sfx("order", u.form);
-log(`　${u.name} は隊形を${u.form === "line"? "横隊": "縦隊"}に変えた。`);
-state.reachable = (u.mpLeft > 0 &&!u.attacked)? computeReachable(u): new Map();
+// 号令の音声があるのは横隊・縦隊のみ（方陣への変更では鳴らさない）。
+if (u.side === "sweden" && form!== "square") sfx("order", form);
+log(`　${u.name} は隊形を${FORM_NAMES[form]}に変えた。`);
+state.reachable = new Map(); // 変更で移動力を使い切るため、到達可能範囲は空になる
 showUnitInfo(u);
 draw();
+}
+}
+// Fキー: 次の隊形へ循環（横隊→縦隊→方陣→横隊）
+function formSelected() {
+const u = state.selected;
+if (!u) return;
+formSelectedTo(FORM_ORDER[(FORM_ORDER.indexOf(u.form) + 1) % FORM_ORDER.length]);
+}
+// 隊形ボタンの有効／無効を選択中ユニットの状態に合わせる。移動済み（移動力が
+// 最大でない）ユニットでは隊形変更ボタンが使えないことが分かるようにする。
+function refreshFormButtons() {
+const u = state.selected;
+const can = !!(u && state.phase === state.player && !state.busy &&
+u.side === state.player && onMap(u) && canChangeForm(u));
+for (const f of FORM_ORDER) {
+const btn = document.getElementById("form-" + f);
+if (btn) btn.disabled = !can || u.form === f;
 }
 }
 
@@ -594,7 +645,7 @@ function canFire(attacker, defender) {
 if (attacker.type!== "mus" || attacker.attacked) return false;
 const d = distance(attacker.col, attacker.row, defender.col, defender.row);
 if (d < 1 || d > MUSKET_RANGE) return false;
-if (!inFrontFan(attacker, defender.col, defender.row)) return false;
+if (attacker.form!== "square" &&!inFrontFan(attacker, defender.col, defender.row)) return false; // 方陣は全方向へ撃てる
 if (d === 2) {
 const [mc, mr] = hexMidpoint(attacker.col, attacker.row, defender.col, defender.row);
 if (unitAt(mc, mr)) return false; // 間に部隊がいると撃てない
@@ -614,11 +665,15 @@ else if (shotAspect === "rear") dStr = Math.max(1, dStr - 2);
 const ratio = fStr / dStr;
 const die = 1 + Math.floor(Math.random() * 6);
 const raw = CRT[crtColumn(ratio)][die - 1][1];
-const dLoss = Math.min(1, raw);
-log(`🔫 ${sideLabel(attacker.side)}・${attacker.name} が斉射（射撃力${fStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：守-${dLoss}${raw >= 2? "＋隊形の乱れ": ""}`);
+// 第10版: 銃撃の損害は「ほとんどない」水準に引き下げた。CRTで大損害（守備側
+// 損害2以上）が出たうえで、効果判定ダイスでも6が出た場合に限り1損害と隊形の
+// 乱れを与える。それ以外は損害も乱れも発生しない（期待損害は従来の1割以下）。
+const effectDie = 1 + Math.floor(Math.random() * 6);
+const dLoss = (raw >= 2 && effectDie === 6)? 1: 0;
+log(`🔫 ${sideLabel(attacker.side)}・${attacker.name} が斉射（射撃力${fStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}・効果${effectDie}：守-${dLoss}${dLoss? "＋隊形の乱れ": ""}`);
 fxFire(defender, die);
 applyLoss(defender, dLoss);
-if (defender.alive && raw >= 2) addDisorder(defender, 1);
+if (defender.alive && dLoss) addDisorder(defender, 1);
 attacker.attacked = true;
 noteBreach();
 checkVictory();
@@ -657,6 +712,7 @@ let dStr = defenseStrength(defender);
 if (shotAspect === "flank") dStr = Math.max(1, dStr - 1);
 else if (shotAspect === "rear") dStr = Math.max(1, dStr - 2);
 if (defender.type === "cmd" || defender.type === "gen") dStr += 2; // 指揮官は砲火を避ける
+if (defender.form === "square") dStr = Math.max(1, dStr - 1); // 方陣は密集隊形のため砲火に弱い
 const ratio = aStr / dStr;
 const die = 1 + Math.floor(Math.random() * 6);
 const raw = CRT[crtColumn(ratio)][die - 1][1];
@@ -680,7 +736,7 @@ if (attacker.side!== "sweden" ||!isInfantry(attacker)) return false;
 if (attacker.attacked || (attacker.disorderTurns || 0) > 0) return false;
 if (distance(attacker.col, attacker.row, defender.col, defender.row)!== 1) return false;
 const dir = dirBetween(attacker.col, attacker.row, defender.col, defender.row);
-return dir >= 0 && relOffset(attacker.face, dir) <= 1;
+return dir >= 0 && (attacker.form === "square" || relOffset(attacker.face, dir) <= 1); // 方陣は全方向が正面
 }
 // 結束: 攻撃中隊と同じ大隊の別の中隊が、目標に隣接していれば +1
 function gapaCohesion(attacker, defender) {
@@ -899,6 +955,8 @@ draw();
 }
 
 // ---------- AI（両軍共用ドライバ） ----------
+// ロシア戦列ヘックス（第1線の担当ヘックス）→ 担当中隊ID の表（initGameで構築）
+let LINE_POST_OWNER = new Map();
 function aiTakeTurn(side, done) {
 const actors = state.units.filter(u => onMap(u) && u.side === side);
 let i = 0;
@@ -979,15 +1037,34 @@ if (!foes.length) return null;
 foes.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row));
 return foes[0];
 }
+// AIの方陣判断（両軍共通）: 敵騎兵が近接圏内（3ヘックス以内）にいれば方陣を
+// 取り、脅威が去れば（4ヘックス以内に敵騎兵がいない）元の隊形に戻る。隊形
+// 変更は移動力が最大のときだけ可能なため、判断は活性化の冒頭に限られる。
+// 戻り値が true のとき、その活性化は隊形変更で移動力を使い切ったものとして、
+// 移動以外の行動（その場での攻撃）だけを行う。
+function aiSquareDecision(u) {
+const cav = nearestFoe(u, v => v.type === "cav");
+const cavDist = cav? distance(u.col, u.row, cav.col, cav.row): 99;
+if (u.form === "square") {
+if (cavDist > 4 && !u.attacked) { setForm(u, u.type === "pike"? "column": "line"); return true;}
+return false; // 方陣を維持する（移動力0のため移動は空転し、その場の攻撃は可能）
+}
+if (cavDist <= 3 && canChangeForm(u)) { setForm(u, "square"); return u.form === "square";}
+return false;
+}
 function aiActivate(u) {
 if (u.side === "russia" && state.collapse &&!state.bridgeDown) { aiRout(u); return;}
+if (isInfantry(u) && aiSquareDecision(u)) {
+tryAttackInPlace(u, u.side === "sweden");
+return;
+}
 if (u.type === "art") aiActivateArt(u);
 else if (u.type === "cmd" || u.type === "gen") aiActivateLeader(u);
 else if (u.type === "cav") aiActivateCav(u);
-else if (u.guard) aiActivateGuard(u);
-else if (u.side === "sweden") aiActivateSweInf(u);
-else aiActivateRusInf(u);
-if (onMap(u)) aiFaceNearest(u, 4);
+else if (u.side === "russia") aiActivateRusHoldInf(u);
+else aiActivateSweInf(u);
+// 向きの規律: ロシア軍（騎兵を除く）は距離を問わず最も近い脅威を向き続ける
+if (onMap(u)) aiFaceNearest(u, (u.side === "russia" && u.type!== "cav")? 99: 4);
 }
 // 近くの敵に正面（正面ペア）を向ける。軸は敵の方位に最も近い頂点方向を選ぶため、
 // 2方向の敵の間を向くこともできる。
@@ -1031,13 +1108,9 @@ u.chargeDist = (u.chargeDist || 0) + (bestEntry.steps || 0);
 bumpOcc();
 }
 }
-// AIの隊形変更（コストが払える場合のみ）
+// AIの隊形変更（隊形変更ルール＝移動力が最大のときだけ可・変更で全消費）
 function aiSetForm(u, form) {
-if (!isInfantry(u) || u.form === form || u.attacked || u.mpLeft < FORM_COST) return;
-u.form = form;
-u.mpLeft += form === "column"? COLUMN_MP_BONUS: -COLUMN_MP_BONUS;
-u.mpLeft = Math.max(0, u.mpLeft - FORM_COST);
-u.moved = u.mpLeft < maxMpOf(u);
+setForm(u, form);
 }
 // その場での攻撃行動（ゴーポー→白兵→射撃）。実行したら true
 function tryAttackInPlace(u, allowGapa) {
@@ -1182,14 +1255,73 @@ const foe = bestAttackTarget(u);
 if (foe && effectiveRatio(u, foe) >= 0.9) resolveCombat(u, foe);
 }
 
-// ---------- 守備中隊AI（ロシア第1線） ----------
-// 陣地を動かず、脅威へ向きを変え、射撃・白兵で迎え撃つ
-function aiActivateGuard(u) {
-aiFaceNearest(u, 6);
+// ---------- ロシア歩兵AI（保塁死守） ----------
+// 方針（第10版で全面変更）: 環状築城線を守ることに徹し、堡塁から出ない。
+// 従来の予備AIは脅威へ前進して側背を晒し、パイクに崩されやすかった。
+// - 担当ヘックス（初期配置）を離れないのが原則。退却させられたら担当へ戻る。
+// - 戦列（第1線＝guard 中隊の担当ヘックス）に欠けができたら、最も近い予備
+//   中隊が埋める。予備は戦列の後方（自らの担当）で待機し、前へは出ない。
+// - 反撃は、堡塁線の内側（突破線 breachRow より内側）に入った敵に対して
+//   だけ行い、線の外（南側）へは追撃しない。
+// - その場の射撃・隣接白兵は通常どおり行う（前進はしない）。
+// 欠け埋めの申し送り（どの予備がどの欠けに向かっているか）を掃除する
+function pruneGapClaims() {
+for (const k of Object.keys(state.gapClaims)) {
+const claimer = state.units.find(v => v.id === state.gapClaims[k]);
+const [c, r] = k.split(",").map(Number);
+if (!claimer ||!onMap(claimer) || (claimer.col === c && claimer.row === r)) delete state.gapClaims[k];
+}
+}
+// この中隊が守るべきヘックスを返す。第1線は自らの担当。予備は、戦列に
+// 欠けがあればそのヘックス、なければ自らの待機位置（初期配置）。
+function rusPostFor(u) {
+if (u.guard) return [u.postCol, u.postRow];
+pruneGapClaims();
+for (const k of Object.keys(state.gapClaims)) {
+if (state.gapClaims[k] === u.id) { const [c, r] = k.split(",").map(Number); return [c, r];}
+}
+// 既に欠けを埋めて立っている場合は、そこを担当とする
+const here = LINE_POST_OWNER.get(key(u.col, u.row));
+if (here && here!== u.id) return [u.col, u.row];
+let best = null, bestD = Infinity;
+for (const [k, ownerId] of LINE_POST_OWNER) {
+const owner = state.units.find(v => v.id === ownerId);
+if (owner && onMap(owner)) continue; // 担当者が健在なら（退却中でも）自力で戻る
+const [c, r] = k.split(",").map(Number);
+if (unitAt(c, r)) continue; // 誰かが立っている
+if (state.gapClaims[k]) continue; // 別の予備が向かっている
+const d = distance(u.col, u.row, c, r);
+if (d < bestD) { bestD = d; best = k; }
+}
+if (best) {
+state.gapClaims[best] = u.id;
+const [c, r] = best.split(",").map(Number);
+return [c, r];
+}
+return [u.postCol, u.postRow];
+}
+function aiActivateRusHoldInf(u) {
+if (u.guard) aiFaceNearest(u, 99); // 第1線は常に最も近い脅威を向く
+// 内側に入った敵への反撃: 隣接する敵がいない場合に限り、近い内側の敵へ
+// 寄って迎え撃つ。移動先は築城線の外（南側、14行以南）には出ない。
+const inside = nearestFoe(u, v => isCompany(v) && v.row <= SCENARIO.breachRow);
+if (inside &&!bestAttackTarget(u)) {
+const dIn = distance(u.col, u.row, inside.col, inside.row);
+if (dIn > 1 && dIn <= 6) {
+moveToward(u, (c, r) => {
+let s = distance(c, r, inside.col, inside.row) * 100 + terrainAt(c, r).cost;
+if (r > 13) s += 10000;
+return s;
+});
+}
+}
 if (tryAttackInPlace(u, false)) return;
-// 隣接する敵がいなければ、射程内の敵へ向き直してもう一度試す
-aiFaceNearest(u, 3);
+// 担当ヘックスへ戻る（退却させられた場合・欠け埋めの移動）
+const post = rusPostFor(u);
+if (post && (u.col!== post[0] || u.row!== post[1])) {
+moveToward(u, (c, r) => distance(c, r, post[0], post[1]) * 100 + terrainAt(c, r).cost);
 tryAttackInPlace(u, false);
+}
 }
 
 // ---------- スウェーデン歩兵AI ----------
@@ -1242,33 +1374,8 @@ if (f2 && distance(u.col, u.row, f2.col, f2.row) <= 4) aiSetForm(u, "line");
 tryAttackInPlace(u, true);
 }
 
-// ---------- ロシア予備歩兵AI ----------
-// 方針: 線の後方で待機し、迫った・越えたスウェーデン中隊を迎え撃つ
-function aiActivateRusInf(u) {
-if (tryAttackInPlace(u, false)) return;
-const threats = state.units.filter(v => onMap(v) && v.side === "sweden" && isCompany(v) && v.row <= 19)
-.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row));
-const threat = threats[0];
-if (threat && distance(u.col, u.row, threat.col, threat.row) <= 9) {
-moveToward(u, (c, r) => {
-let s = distance(c, r, threat.col, threat.row) * 100 + terrainAt(c, r).cost - terrainAt(c, r).def * 2;
-if (SCENARIO.map[r][c] === "t") s -= 20;
-return s;
-}, { aspect: true});
-tryAttackInPlace(u, false);
-return;
-}
-// 脅威がなければ線の守備中隊の後方に付く
-const line = state.units.filter(v => onMap(v) && v.side === "russia" && v.guard && isCompany(v));
-if (line.length) {
-line.sort((a, b) => distance(u.col, u.row, a.col, a.row) - distance(u.col, u.row, b.col, b.row));
-const g = line[0];
-const gx = g.col, gy = Math.min(SCENARIO.rows - 1, g.row + 3);
-if (distance(u.col, u.row, gx, gy) > 1) {
-moveToward(u, (c, r) => distance(c, r, gx, gy) * 100 + terrainAt(c, r).cost);
-}
-}
-}
+// ロシア予備歩兵は aiActivateRusHoldInf（保塁死守）に統合された（第10版）。
+// 従来の「脅威へ前進して迎え撃つ」予備AIは廃止した。
 
 // ---------- 総崩れ時のロシア軍AI（橋への敗走） ----------
 function aiRout(u) {
@@ -1464,16 +1571,16 @@ function showUnitInfo(u, col, row) {
   if (u) {
     const t = terrainAt(u.col, u.row);
     const formNote = isInfantry(u)
-      ? (u.form === "line" ? "横隊（射撃最大・旋回遅・側面に弱い）" : "縦隊（移動力+4・難地形に速い・旋回速・射撃半減・突撃+1）")
+      ? (u.form === "line" ? "横隊（射撃最大・旋回遅・側面に弱い）" : u.form === "column" ? "縦隊（移動力+3・難地形に速い・旋回速・射撃半減・突撃+1）" : "方陣（全方向が正面・対騎兵に強い・移動不可・射撃は一面分・砲撃に弱い）")
       : "—";
     el.innerHTML = `<strong>${u.name}</strong>（${sideLabel(u.side)}・${TYPE_NAMES[u.type]}${u.bnName ? "／" + u.bnName : ""}）<br>` +
       `戦力 ${u.str} / ${u.maxStr}（攻撃時 ${attackStrength(u)}・防御時 ${defenseStrength(u)}${u.type === "mus" ? `・射撃力 ${fireStrength(u, u)}` : ""}）<br>` +
-      `向き：${DIR_NAMES[u.face]}／地形：${t.name}／練度：${QUALITY_NAMES[u.quality]}／隊形：${formNote}<br>` +
+      `向き：${u.form === "square" ? "なし（方陣は全方向が正面）" : DIR_NAMES[u.face]}／地形：${t.name}／練度：${QUALITY_NAMES[u.quality]}／隊形：${formNote}<br>` +
       `指揮：${inCommand(u) ? "指揮下（乱れ回復・士気に有利）" : "指揮外（ペナルティなし）"}` +
       (u.type === "cmd" ? `<br>指揮範囲：自大隊の中隊へ ${cmdRange.bn} ヘックス以内` : u.type === "gen" ? `<br>指揮範囲：全軍へ ${cmdRadiusOf(u)} ヘックス以内` : "") +
       ((u.disorderTurns || 0) > 0 ? `<br>⚠ 隊形の乱れ ${u.disorderTurns}（攻撃・防御-1、ゴーポー不可）` : "") +
       (u.side === "sweden" && u.type === "cav" && (u.chargeDist || 0) >= 2 ? `<br>楔・密集突撃の勢い：今フェイズ ${u.chargeDist} ヘックス駆けて攻撃+${u.chargeDist >= 3 ? 2 : 1}` : "") +
-      (u.side === state.player && state.phase === state.player ? `<br>移動力：残り ${u.mpLeft}（移動：${u.moved ? "一部使用" : "未使用"}／攻撃：${u.attacked ? "済" : "可"}）　旋回 Q（左）／E（右）・隊形変更 F（歩兵のみ、移動力3）` : "") +
+      (u.side === state.player && state.phase === state.player ? `<br>移動力：残り ${u.mpLeft}（移動：${u.moved ? "一部使用" : "未使用"}／攻撃：${u.attacked ? "済" : "可"}）　旋回 Q（左）／E（右）・隊形変更 F（歩兵のみ、移動前のみ可＝変更で移動力を使い切る）` : "") +
       (u.side === "russia" && u.col === BRIDGE.col && u.row === BRIDGE.row && !state.bridgeDown
         ? `<br>橋の上にいる。フェイズ終了時に枠があれば対岸へ脱出する（今ターン ${state.crossings}/${BRIDGE_CAPACITY}）。` : "");
   } else if (col !== undefined) {
@@ -1482,6 +1589,7 @@ function showUnitInfo(u, col, row) {
       ? `地形：${t.name}（進入不可）`
       : `地形：${t.name}（移動コスト ${t.cost}、防御ボーナス +${t.def}）`;
   }
+  refreshFormButtons();
 }
 function afterAction(sel, c, r) {
   state.reachable = new Map();
@@ -2020,38 +2128,49 @@ function drawUnit(ctx, u, now) {
   const axis = -Math.PI / 3 * u.face - Math.PI / 6; // 正面の軸（頂点方向）
   const column = isInfantry(u) && u.form === "column";
   const barAng = column ? axis : axis + Math.PI / 2;
+  // 方陣は棒ではなく四角形で描く（回転なし・一辺30pxの正方形）
+  const square = isInfantry(u) && u.form === "square";
+  const shapeW = square ? 30 : BAR_LEN, shapeH = square ? 30 : BAR_TH;
+  const shapeAng = square ? 0 : barAng;
   const bCos = Math.cos(barAng), bSin = Math.sin(barAng);
   ctx.save();
   ctx.globalAlpha = done ? 0.55 : 1;
   // 影
   ctx.save();
   ctx.translate(x + 2, y + 3);
-  ctx.rotate(barAng);
-  roundRectPath(ctx, -BAR_LEN / 2, -BAR_TH / 2, BAR_LEN, BAR_TH, 4);
+  ctx.rotate(shapeAng);
+  roundRectPath(ctx, -shapeW / 2, -shapeH / 2, shapeW, shapeH, 4);
   ctx.fillStyle = "rgba(30,35,45,0.3)";
   ctx.fill();
   ctx.restore();
-  // 棒本体
+  // 棒本体（方陣は四角形）
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(barAng);
-  const grad = ctx.createLinearGradient(0, -BAR_TH / 2, 0, BAR_TH / 2);
+  ctx.rotate(shapeAng);
+  const grad = ctx.createLinearGradient(0, -shapeH / 2, 0, shapeH / 2);
   if (u.side === "sweden") { grad.addColorStop(0, "#2a63a8"); grad.addColorStop(1, "#1a3f6e"); }
   else { grad.addColorStop(0, "#3a7048"); grad.addColorStop(1, "#22452b"); }
-  roundRectPath(ctx, -BAR_LEN / 2, -BAR_TH / 2, BAR_LEN, BAR_TH, 4);
+  roundRectPath(ctx, -shapeW / 2, -shapeH / 2, shapeW, shapeH, 4);
   ctx.fillStyle = grad;
   ctx.fill();
   ctx.lineWidth = u.hq ? 2.4 : 1.3;
   ctx.strokeStyle = u.hq ? "#f2c230" : "#eef0e6";
   ctx.stroke();
+  if (square) {
+    // 方陣の内枠（隊列の二重の枠取りで棒と見分けやすくする）
+    roundRectPath(ctx, -shapeW / 2 + 5, -shapeH / 2 + 5, shapeW - 10, shapeH - 10, 2);
+    ctx.strokeStyle = "rgba(255,252,240,0.4)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
   ctx.restore();
   // 選択パルス（棒の外形に沿わせる）
   if (state.selected === u) {
     const pad = 3 + Math.sin(now / 220) * 0.8;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(barAng);
-    roundRectPath(ctx, -BAR_LEN / 2 - pad, -BAR_TH / 2 - pad, BAR_LEN + pad * 2, BAR_TH + pad * 2, 6);
+    ctx.rotate(shapeAng);
+    roundRectPath(ctx, -shapeW / 2 - pad, -shapeH / 2 - pad, shapeW + pad * 2, shapeH + pad * 2, 6);
     ctx.strokeStyle = "#ffdf3a";
     ctx.lineWidth = 2.2;
     ctx.stroke();
@@ -2068,7 +2187,7 @@ function drawUnit(ctx, u, now) {
     ctx.stroke();
     drawFlagCloth(ctx, x + 1.2, y - 25, 17, 11, spec, u.side);
   } else {
-    const fx = x - bCos * (BAR_LEN / 2 - 9), fy = y - bSin * (BAR_LEN / 2 - 9);
+    const fx = square ? x - 12 : x - bCos * (BAR_LEN / 2 - 9), fy = square ? y - 12 : y - bSin * (BAR_LEN / 2 - 9);
     ctx.strokeStyle = "#3a2c18";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -2101,7 +2220,8 @@ function drawUnit(ctx, u, now) {
     ctx.fillText("★", x + 17, y - 10);
   }
   // 向きマーカー（楔）: 正面の軸（頂点方向）を指す。縦隊では棒の先端の先に置く
-  {
+  // 方陣は全方向が正面のため楔は付けない
+  if (!square) {
     const ca = Math.cos(axis), sa = Math.sin(axis);
     const off = column ? BAR_LEN / 2 + 8 : BAR_TH / 2 + 8;
     const tipX = x + ca * (off + 6), tipY = y + sa * (off + 6);
@@ -2122,8 +2242,8 @@ function drawUnit(ctx, u, now) {
   if ((u.disorderTurns || 0) > 0) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(barAng);
-    roundRectPath(ctx, -BAR_LEN / 2 + 2, BAR_TH / 2 - 3.4, BAR_LEN - 4, 3, 1.5);
+    ctx.rotate(shapeAng);
+    roundRectPath(ctx, -shapeW / 2 + 2, shapeH / 2 - 3.4, shapeW - 4, 3, 1.5);
     ctx.fillStyle = "rgba(255,130,40,0.85)";
     ctx.fill();
     ctx.restore();
@@ -2133,8 +2253,8 @@ function drawUnit(ctx, u, now) {
     const severity = 1 - u.str / u.maxStr;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(barAng);
-    roundRectPath(ctx, -BAR_LEN / 2, -BAR_TH / 2, BAR_LEN, BAR_TH, 4);
+    ctx.rotate(shapeAng);
+    roundRectPath(ctx, -shapeW / 2, -shapeH / 2, shapeW, shapeH, 4);
     ctx.fillStyle = `rgba(52,48,44,${0.16 + severity * 0.3})`;
     ctx.fill();
     ctx.restore();
@@ -2519,7 +2639,9 @@ document.getElementById("end-phase").addEventListener("click", endPhase);
 document.getElementById("rot-left").addEventListener("click", () => rotateSelected(1));
 document.getElementById("rot-right").addEventListener("click", () => rotateSelected(-1));
 document.getElementById("gapa-toggle").addEventListener("click", toggleGapa);
-document.getElementById("form-toggle").addEventListener("click", formSelected);
+document.getElementById("form-line").addEventListener("click", () => formSelectedTo("line"));
+document.getElementById("form-column").addEventListener("click", () => formSelectedTo("column"));
+document.getElementById("form-square").addEventListener("click", () => formSelectedTo("square"));
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "q" || ev.key === "Q") rotateSelected(1);
   else if (ev.key === "e" || ev.key === "E") rotateSelected(-1);

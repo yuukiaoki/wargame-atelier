@@ -548,8 +548,8 @@
   // 同じ方針で生成：男性声・全大文字・最も高いネイティブテイク・
   // ピッチシフトなし・プレゼンス EQ 強調）。宣言時の合成 warCry は
   // この実声に置き換え、warCry は騎兵突撃用に残す。
-  var ORDER_SRC = { column: "audio/order-column.mp3?v=20261129-tac9", line: "audio/order-line.mp3?v=20261129-tac9" };
-  var GAPA_SRC = "audio/order-gapa.mp3?v=20261129-tac10";
+  var ORDER_SRC = { column: "audio/order-column.mp3?v=20261130-tac11", line: "audio/order-line.mp3?v=20261130-tac11" };
+  var GAPA_SRC = "audio/order-gapa.mp3?v=20261130-tac11";
   var orderAudio = {}; // form -> HTMLAudioElement（遅延生成して使い回す）
   var gapaAudio = null; // ゴーポーの叫び用 HTMLAudioElement
   var gapaTried = false;
@@ -615,7 +615,7 @@
   // 終了時は勝者の軍の曲で、引き分けでは呼ばない。
   // 両曲ともファイフ＋ドラムの合成で書き出した様式作（実在の行進曲の
   // 旋律そのものではない。経緯と出典確認の結果は README に記録）。
-  var MUSIC_SRC = { sweden: "audio/music-sweden.mp3?v=20261129-tac10", russia: "audio/music-russia.mp3?v=20261129-tac10" };
+  var MUSIC_SRC = { sweden: "audio/music-sweden.mp3?v=20261130-tac11", russia: "audio/music-russia.mp3?v=20261130-tac11" };
   var musicAudio = {}; // side -> HTMLAudioElement（遅延生成して使い回す）
   var musicTried = {}; // side -> 生成を試みたか
   function musicEl(side) {
