@@ -591,6 +591,57 @@ for (const f of FORM_ORDER) {
 const btn = document.getElementById("form-" + f);
 if (btn) btn.disabled = !can || u.form === f;
 }
+refreshBnFormButtons();
+}
+
+// ---------- 大隊一括隊形変更 ----------
+// 大隊長（歩兵大隊の指揮官ユニット）を選択中だけ、操作部に「大隊を
+// 横隊に／縦隊に／方陣に」ボタンを表示し、その大隊の全中隊へ隊形変更を
+// 一括で適用する。適用規則は既存の個別変更と完全に同じ（setForm／
+// canChangeForm をそのまま使う：移動力が最大で未攻撃の中隊だけが変更
+// でき、変更した中隊は移動力を使い切る）。移動済み・攻撃済み・既に
+// その隊形の中隊は対象外としてスキップし、結果はログに1行で出す。
+// 号令は大隊で1回だけ鳴らす（会社ごとには鳴らさない）。
+// 騎兵は対象外：騎兵戦隊もデータ上は翼（bn）でまとまっているが、隊形
+// 変更そのものが歩兵専用の仕組み（canChangeForm は歩兵のみ）で、騎兵の
+// 隊形には機械的な効果が一切ないため、一括変更も歩兵大隊のみとした
+// （騎兵の指揮官ではボタンを出さない。方陣はもともと歩兵専用）。
+function bnCompaniesOf(u) {
+if (!u || !u.bn) return [];
+return state.units.filter(v => v.side === u.side && v.bn === u.bn && isInfantry(v) && onMap(v));
+}
+function bnCommanderOf(u) {
+if (!u || (u.type!== "cmd" && u.type!== "gen") || !u.bn) return null;
+return bnCompaniesOf(u).length? u: null;
+}
+function refreshBnFormButtons() {
+const u = state.selected;
+const cmd = bnCommanderOf(u);
+const canBase = !!(cmd && state.phase === state.player && !state.busy &&
+u.side === state.player && onMap(u));
+const group = cmd? bnCompaniesOf(u): [];
+for (const f of FORM_ORDER) {
+const btn = document.getElementById("bn-form-" + f);
+if (!btn) continue;
+btn.style.display = cmd? "": "none";
+btn.disabled = !canBase || !group.some(v => canChangeForm(v) && v.form!== f);
+}
+}
+function formBattalionTo(form) {
+const u = state.selected;
+if (!u || state.phase!== state.player || state.busy || u.side!== state.player) return;
+if (!onMap(u)) return;
+if (!bnCommanderOf(u)) return;
+const group = bnCompaniesOf(u);
+let changed = 0;
+for (const v of group) if (setForm(v, form)) changed++;
+if (!changed) return;
+sfx("tap");
+// 号令は個別変更と同じ条件（スウェーデン軍の横隊・縦隊のみ）で、大隊で1回だけ鳴らす。
+if (u.side === "sweden" && form!== "square") sfx("order", form);
+log(`　${u.bnName || u.name}：${changed}中隊を${FORM_NAMES[form]}に変更した（${group.length - changed}中隊は対象外）。`);
+showUnitInfo(u);
+draw();
 }
 
 // ---------- 戦闘 ----------
@@ -2495,7 +2546,10 @@ function drawUnit(ctx, u, now) {
     ctx.stroke();
     ctx.restore();
   }
-  // 連隊旗: 大隊長・将軍は旗竿のある旗、中隊は棒の端に小さな旗
+  // 連隊旗: 大隊長・将軍は旗竿のある旗、中隊は棒の端に小さな旗。
+  // 中隊の小旗は 0.110 で布を約2倍にし、取り付け位置をバーの左端の
+  // 外側かつ上方へずらした（横隊でバー本体や兵種アイコンと重なって
+  // 見にくかったためのユーザー指示）。指揮官の旗は従来の寸法のまま。
   const spec = flagSpec(u);
   if (u.type === "cmd" || u.type === "gen") {
     ctx.strokeStyle = "#3a2c18";
@@ -2506,14 +2560,14 @@ function drawUnit(ctx, u, now) {
     ctx.stroke();
     drawFlagCloth(ctx, x + 1.2, y - 25, 17, 11, spec, u.side);
   } else {
-    const fx = square ? x - 12 : x - bCos * (BAR_LEN / 2 - 9), fy = square ? y - 12 : y - bSin * (BAR_LEN / 2 - 9);
+    const fx = square ? x - 12 : x - bCos * (BAR_LEN / 2 + 3), fy = square ? y - 12 : y - bSin * (BAR_LEN / 2 + 3);
     ctx.strokeStyle = "#3a2c18";
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(fx, fy + 2.5);
-    ctx.lineTo(fx, fy - 6);
+    ctx.moveTo(fx, fy + 2);
+    ctx.lineTo(fx, fy - 14);
     ctx.stroke();
-    drawFlagCloth(ctx, fx, fy - 12.5, 10, 6.5, spec, u.side);
+    drawFlagCloth(ctx, fx - 1, fy - 27, 20, 13, spec, u.side);
   }
   // 指揮官名の透け文字（ウォーターマーク）。読み取りを妨げない薄さにする
   ctx.fillStyle = "rgba(255,252,240,0.17)";
@@ -2964,6 +3018,9 @@ document.getElementById("gapa-toggle").addEventListener("click", toggleGapa);
 document.getElementById("form-line").addEventListener("click", () => formSelectedTo("line"));
 document.getElementById("form-column").addEventListener("click", () => formSelectedTo("column"));
 document.getElementById("form-square").addEventListener("click", () => formSelectedTo("square"));
+document.getElementById("bn-form-line").addEventListener("click", () => formBattalionTo("line"));
+document.getElementById("bn-form-column").addEventListener("click", () => formBattalionTo("column"));
+document.getElementById("bn-form-square").addEventListener("click", () => formBattalionTo("square"));
 // 開始画面（start-overlay）か終了画面（end-overlay）が表示されているか。
 // 表示中はキーボードショートカットを全て無効にする。
 function anyOverlayOpen() {
