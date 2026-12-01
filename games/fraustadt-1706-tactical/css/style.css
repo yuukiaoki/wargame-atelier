@@ -89,9 +89,19 @@ main {
   flex-direction: column;
   gap: 6px;
 }
+/* 0.27：マップと右サイドエリアを横並びにする行。サイドエリアが
+   開くとマップ領域が横に縮む（マップへの重ね表示はやめた） */
+#map-row {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+}
 #map-area {
   position: relative;
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   display: flex;
   align-items: center;
@@ -101,6 +111,17 @@ main {
      位置のまま */
   justify-content: flex-start;
 }
+/* 右サイドエリア（0.27）：ユニット情報・地形・ログ・ヘルプを収める。
+   パネルが1つも開いていないときはエリアごと畳み、マップが全幅を使う。
+   開いているパネルはエリアの高さいっぱいに広がり、内部でスクロールする */
+#side-area {
+  flex: none;
+  width: 288px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#side-area.side-empty { display: none; }
 canvas#map {
   max-width: 100%;
   max-height: 100%;
@@ -172,20 +193,24 @@ button#sound-toggle, button#volume-btn {
   box-shadow: 0 2px 6px rgba(50, 65, 85, 0.3);
 }
 #zoom-float button#zoom-fit { font-size: 12px; }
-/* 重ねパネル（ユニット情報／地形／ログ／ヘルプ）。同時に開くのは1つだけ */
-.overlay-panel {
-  position: absolute;
-  z-index: 6;
+/* 0.27：フェイズ終了ボタンもズームボタン群の下に同じ半透明スタイルで置く */
+#zoom-float button#end-phase { font-size: 17px; }
+/* サイドパネル（ユニット情報／地形／ログ／ヘルプ）。マップ右側の
+   サイドエリア内に置き、同時に開くのは1つだけ */
+.side-panel {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   background: rgba(255, 253, 244, 0.97);
   border: 1px solid #9fb0c3;
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(50, 65, 85, 0.3);
+  box-shadow: 0 1px 3px rgba(50, 65, 85, 0.14);
   padding: 10px 12px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 .hidden-panel { display: none !important; }
-.overlay-panel h2 {
+.side-panel h2 {
   margin: 0 0 6px;
   font-size: 15px;
   border-left: 4px solid #1d4e89;
@@ -202,13 +227,8 @@ button#sound-toggle, button#volume-btn {
   border-color: #42536a;
   box-shadow: none;
 }
-#unit-info {
-  top: 8px;
-  right: 8px;
-  /* 0.26：幅を 330px → 280px（約15%減）に縮小 */
-  width: min(280px, 84%);
-  max-height: calc(100% - 16px);
-}
+/* #unit-info はサイドエリア内の .side-panel として表示する（0.27）。
+   幅はサイドエリア幅（288px）に一致し、高さはエリアいっぱい */
 #unit-detail { margin: 0; font-size: 14px; line-height: 1.6; }
 #unit-art {
   display: block;
@@ -221,13 +241,7 @@ button#sound-toggle, button#volume-btn {
   margin: 0 0 8px;
   background: #dde3e8;
 }
-#legend {
-  top: 8px;
-  left: 62px;
-  /* 0.26：情報パネルと幅を揃えて 330px → 280px */
-  width: min(280px, 80%);
-  max-height: calc(100% - 16px);
-}
+/* #legend もサイドエリア内の .side-panel として表示する（0.27） */
 #legend ul {
   list-style: none; margin: 0; padding: 0; font-size: 12.5px;
   display: grid;
@@ -250,19 +264,11 @@ button#sound-toggle, button#volume-btn {
 .sw.works { background: #a8905f; }
 .sw.marsh { background: #b9c8c4; }
 .note { font-size: 12px; color: #5a6a7a; line-height: 1.5; }
-#help-panel {
-  top: 8px;
-  left: 62px;
-  /* 0.26：長文のため情報パネルよりは広く残しつつ 440px → 400px */
-  width: min(400px, 88%);
-  max-height: calc(100% - 16px);
-}
+/* #help-panel もサイドエリア内の .side-panel として表示する（0.27） */
 #help-panel p { margin: 0; font-size: 13.5px; line-height: 1.6; }
+/* ログはサイドエリア内で高さいっぱいに広げ、本文（#log）だけを
+   スクロールさせる（0.27） */
 #log-wrap {
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  height: min(280px, 42%);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -283,22 +289,10 @@ button#sound-toggle, button#volume-btn {
 @media (max-width: 640px) {
   header h1 { font-size: 16px; letter-spacing: 0.08em; }
   main { padding: 4px 6px 6px; }
-  /* 狭い画面ではユニット情報を下部シート状にする */
-  #unit-info {
-    top: auto;
-    bottom: 8px;
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-height: 46%;
-  }
-  #legend, #help-panel {
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-height: 62%;
-  }
-  /* 下部シート表示ではイラストの上限をさらに低くする */
+  /* 狭い画面でも右サイド配置を維持する（0.27）：サイドエリアは
+     行幅の44%とし、マップが残り56%に縮む */
+  #side-area { width: 44%; }
+  /* 狭い画面ではイラストの上限をさらに低くする */
   #unit-art { max-height: 110px; }
   #zoom-float button { width: 42px; height: 42px; }
 }
@@ -425,4 +419,8 @@ button#sound-toggle, button#volume-btn {
    高さをすべて使う。情報系はマップへの重ねパネル、ズームはマップ
    左上の半透明フローティングボタン）。0.26 でマップを左寄せに
    変え、情報パネルを縮小。全てのスクロールは要素内部で完結させる
-   （Muse アプリ内ブラウザではページスクロールが効かないため） */
+   （Muse アプリ内ブラウザではページスクロールが効かないため）。
+   0.27 で UI を圧縮し、情報系をマップ右側のサイドエリア（イン・
+   フロー）に戻した：開くとマップが横に縮み、マップには被らない。
+   フェイズ終了はズームボタン群の下の半透明フローティングボタンへ
+   移し、旋回ボタンは記号のみ、隊形ボタンは「横隊に」等に短縮した */

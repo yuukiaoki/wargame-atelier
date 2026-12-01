@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>FRAUSTADT 1706 フラウシュタット・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261201-frau6">
+<link rel="stylesheet" href="css/style.css?v=20261201-frau7">
 </head>
 <body>
 <canvas id="snowfx" aria-hidden="true"></canvas>
 <header>
-  <h1><span class="h1-main">FRAUSTADT 1706</span> <span class="h1-jp">フラウシュタット・戦術級</span> <span class="h1-ver">0.26</span></h1>
+  <h1><span class="h1-main">FRAUSTADT 1706</span> <span class="h1-jp">フラウシュタット・戦術級</span> <span class="h1-ver">0.27</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 24</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -23,20 +23,24 @@
 
 <main>
   <div id="map-wrap">
-        <div id="map-area">
+    <div id="map-row">
+      <div id="map-area">
 <canvas id="map" width="1446" height="1230"></canvas>
     <div id="zoom-float">
       <button id="zoom-in" type="button" aria-label="拡大">＋</button>
       <button id="zoom-out" type="button" aria-label="縮小">－</button>
       <button id="zoom-fit" type="button" aria-label="全体表示">全体</button>
+      <button id="end-phase" type="button" title="フェイズ終了（Space）" aria-label="フェイズ終了">⏭︎</button>
     </div>
-    <section id="unit-info" class="overlay-panel hidden-panel">
+      </div>
+      <div id="side-area" class="side-empty">
+    <section id="unit-info" class="side-panel hidden-panel">
       <button id="unit-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
       <h2>ユニット情報</h2>
       <img id="unit-art" src="images/swedish-infantry.webp" alt="雪原を進むスウェーデン歩兵（青い軍装に黄色の折返し）">
       <p id="unit-detail">ユニットをタップすると情報が表示されます。遊び方は操作バーの「ヘルプ」ボタンからいつでも開けます。</p>
     </section>
-    <section id="legend" class="overlay-panel hidden-panel">
+    <section id="legend" class="side-panel hidden-panel">
       <button id="legend-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
       <h2>地形</h2>
       <ul>
@@ -50,24 +54,24 @@
       <p class="note">村落・林・障害物は防御側に戦力+1。障害物は移動コストが大きく、騎兵がその上の敵を攻めると-1。連合軍の退路は上端の街道の出口で、総崩れの後は1ターンに4ユニットまで脱出できます。スウェーデン軍が退路に達すると脱出は一切できなくなります。</p>
       <p class="note"><strong>戦術級のルール</strong>：地図は90度回転して表示しています（画面の上＝史実の東・フラウシュタット方向）。ユニットの黄の楔が正面で、正面は楔の先の2ヘックス（正面ペア）。正面ペアへの移動は通常コスト、側面は旋回コスト増、背面はさらに重くなります。旋回（60°）の移動力消費は騎兵1・縦隊歩兵1・横隊銃兵2・横隊パイク3・砲兵4・指揮官0。横隊は射撃最大だが側面に弱く、縦隊は移動力+3で速く、射撃・白兵戦も可能だが戦闘力は半分（ゴーポーは横隊からのみ）。方陣は全方向が正面で対騎兵に強いが、移動できず、射撃は一面分のみで砲撃に弱い。ロシア歩兵は退却せず踏みとどまるため、損害を受けやすい代わりに戦線が崩れにくくなっています。銃兵の射撃で損害が出ることは稀です。詳細は RULEBOOK を参照。</p>
     </section>
-    <section id="log-wrap" class="overlay-panel hidden-panel">
+    <section id="log-wrap" class="side-panel hidden-panel">
       <button id="log-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
       <h2>戦闘ログ</h2>
       <div id="log"></div>
     </section>
-    <section id="help-panel" class="overlay-panel hidden-panel">
+    <section id="help-panel" class="side-panel hidden-panel">
       <button id="help-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
       <h2>遊び方</h2>
       <p>ユニットをタップすると情報が表示されます。<br>1ヘックス＝1中隊。ユニットは棒で表示され、横隊は正面と直交する横棒、縦隊は正面に沿う縦棒です。棒の小さな旗は所属大隊（連隊）の連隊旗、透けた文字は指揮官名（大隊名）です。自軍ユニットを選ぶと移動できるヘックスが光ります（オレンジ色は旋回コスト込みの経路）。黄の楔がユニットの向きで、正面は楔の先にある2ヘックスです。Q（左）／E（右）キーか旋回ボタンで向きを変えられます。歩兵中隊は隊形ボタンか F キーで横隊／縦隊／方陣を切り替えられます（移動力が最大のときだけ変更でき、変更すると移動力を使い切ります。移動した後は変更できません）。大隊長を選ぶと、その大隊の全中隊をまとめて隊形変更するボタン（「大隊を横隊に」など）も現れます（変更できるのは移動力が最大のときの中隊だけで、変更した中隊は移動力を使い切ります）。縦隊でも射撃・白兵戦はできますが、戦闘力は横隊の半分になります。方陣は全方向が正面で騎兵に強い代わり、移動できず、射撃は一面分のみで、砲撃には弱くなります。銃兵中隊は射程2・正面の扇形内の敵を射撃でき、砲兵は射程10まで砲撃できます（砲兵は連合軍のみ）。指揮官を選ぶと指揮範囲が青く表示されます。スウェーデン歩兵中隊は「ゴーポー突撃（G）」も宣言できます。<br>盤面はマップ左上の拡大・縮小ボタン／マウスホイール／ピンチで 0.5〜2.5 倍にズームでき、ドラッグでパンできます（タップ選択と競合しません）。「全体表示」で盤面全体に戻ります。</p>
     </section>
+      </div>
     </div>
     <section id="controls">
-      <button id="end-phase" type="button">フェイズ終了（Space）</button>
-      <button id="rot-left" type="button">↺ 左旋回（Q）</button>
-      <button id="rot-right" type="button">右旋回（E）↻</button>
-      <button id="form-line" type="button">横隊にする（1）</button>
-      <button id="form-column" type="button">縦隊にする（2）</button>
-      <button id="form-square" type="button">方陣にする（3）</button>
+      <button id="rot-left" type="button" title="左旋回（Q）" aria-label="左旋回">↺</button>
+      <button id="rot-right" type="button" title="右旋回（E）" aria-label="右旋回">↻</button>
+      <button id="form-line" type="button">横隊に（1）</button>
+      <button id="form-column" type="button">縦隊に（2）</button>
+      <button id="form-square" type="button">方陣に（3）</button>
       <button id="bn-form-line" type="button" style="display:none">大隊を横隊に</button>
       <button id="bn-form-column" type="button" style="display:none">大隊を縦隊に</button>
       <button id="bn-form-square" type="button" style="display:none">大隊を方陣に</button>
@@ -85,7 +89,7 @@
     <div class="title-block">
       <div class="title-main">FRAUSTADT <span class="title-year">1706</span></div>
       <div class="title-sub">Slaget vid Fraustadt</div>
-      <div class="title-jp">フラウシュタットの戦い ・ 戦術級 <span class="title-ver">0.26</span></div>
+      <div class="title-jp">フラウシュタットの戦い ・ 戦術級 <span class="title-ver">0.27</span></div>
     </div>
     <p>1706年2月13日（グレゴリオ暦）。大北方戦争の転機となった会戦。カール12世の信任厚いレーンスケルド将軍率いるスウェーデン軍（約9,400）は、シレジアのフラウシュタット東方で、シューレンブルク将軍のザクセン＝ロシア連合軍（約18,000〜20,000、砲32門）と対峙した。スウェーデン軍の両翼騎兵が連合軍の騎兵を打ち破って背後に回り込み、歩兵が正面から圧迫する両翼包囲——「近代のカンネー」——によって連合軍は壊滅した。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームで、『ナルヴァ 1700・戦術級』のエンジンを移植したものです。スウェーデン大隊は銃兵中隊とパイク中隊の混成、連合軍の第1線はザクセン歩兵（北翼側）とロシア歩兵（南翼側＝史実の連合軍左翼）が並び、前面には逆茂木の障害物線があります。スウェーデン軍に砲兵はありません。歩兵中隊は横隊／縦隊／方陣を切り替えられ、縦隊でも戦闘力半分で戦えます。地図は90度回転して表示しており、画面の上方向が史実の東（フラウシュタット方向）に当たります。スウェーデン軍は下（西）から上へ攻め上がります。隊形変更の号令は、スウェーデン軍がスウェーデン語、連合軍がポーランド語です。</p>
@@ -126,9 +130,9 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261201-frau6"></script>
-<script src="js/sound.js?v=20261201-frau6"></script>
-<script src="js/snowfx.js?v=20261201-frau6"></script>
-<script src="js/game.js?v=20261201-frau6"></script>
+<script src="js/scenario.js?v=20261201-frau7"></script>
+<script src="js/sound.js?v=20261201-frau7"></script>
+<script src="js/snowfx.js?v=20261201-frau7"></script>
+<script src="js/game.js?v=20261201-frau7"></script>
 </body>
 </html>

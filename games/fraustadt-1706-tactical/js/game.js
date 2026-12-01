@@ -1901,16 +1901,27 @@ function updateUnitArt(u) {
     img.alt = UNIT_ART_ALT[src] || "";
   }
 }
-// ---------- 重ねパネル（ユニット情報／地形／ログ／ヘルプ） ----------
-// 画面固定レイアウト（0.25）では情報系の表示をすべてマップへの重ね
-// パネルとし、同時に開くのは1つだけとする。各パネルは✕ボタンで閉じ、
-// 地形／ログ／ヘルプは操作バーのトグルボタンから開く。ユニット情報は
-// ユニット／地形の表示（showUnitInfo）に連動して開閉する。従来は
-// ページ下部に常時表示されていた遊び方の長文はヘルプパネルへ移した。
+// ---------- サイドパネル（ユニット情報／地形／ログ／ヘルプ） ----------
+// 0.27：情報系の表示はマップ右側のサイドエリア（#side-area）内の
+// パネルとし、同時に開くのは1つだけとする。パネルが開くとサイド
+// エリアが現れてマップが横に縮み、全部閉じるとエリアごと畳まれる
+// （syncSideArea）。各パネルは✕ボタンで閉じ、地形／ログ／ヘルプは
+// 操作バーのトグルボタンから開く。ユニット情報はユニット／地形の
+// 表示（showUnitInfo）に連動して開閉する。
 const PANEL_IDS = ["unit-info", "legend", "log-wrap", "help-panel"];
+function syncSideArea() {
+  const area = document.getElementById("side-area");
+  if (!area) return;
+  const anyOpen = PANEL_IDS.some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains("hidden-panel");
+  });
+  area.classList.toggle("side-empty", !anyOpen);
+}
 function setPanelVisible(id, vis) {
   const el = document.getElementById(id);
   if (el) el.classList.toggle("hidden-panel", !vis);
+  syncSideArea();
 }
 function showPanel(id) {
   for (const p of PANEL_IDS) setPanelVisible(p, p === id);
@@ -1950,7 +1961,7 @@ function showUnitInfo(u, col, row) {
       : `地形：${t.name}（移動コスト ${t.cost}、防御ボーナス +${t.def}）`;
   }
   refreshFormButtons();
-  // 重ねパネルの連動：ユニット／地形を表示するときは情報パネルを開き、
+  // サイドパネルの連動：ユニット／地形を表示するときは情報パネルを開き、
   // 選択解除（ユニットも座標も渡されない呼び出し）のときは閉じる
   if (u || col !== undefined) showPanel("unit-info");
   else hidePanel("unit-info");
