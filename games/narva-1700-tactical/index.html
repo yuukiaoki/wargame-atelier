@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>NARVA 1700 ナルヴァ・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261130-tac18">
+<link rel="stylesheet" href="css/style.css?v=20261201-tac19">
 </head>
 <body>
 <canvas id="snowfx" aria-hidden="true"></canvas>
 <header>
-  <h1><span class="h1-main">NARVA 1700</span> <span class="h1-jp">ナルヴァ・戦術級</span> <span class="h1-ver">0.17</span></h1>
+  <h1><span class="h1-main">NARVA 1700</span> <span class="h1-jp">ナルヴァ・戦術級</span> <span class="h1-ver">0.18</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 20</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -57,7 +57,7 @@
         <li><span class="sw bridge"></span>カンペルホルム橋</li>
       </ul>
       <p class="note">丘陵・林は防御側に戦力+1、築城線は+2。街道は移動コスト最小。橋はロシア軍の退路で、1ターンに5ユニットまで渡って脱出できます。</p>
-      <p class="note"><strong>戦術級のルール</strong>：地図は90度回転して表示しています（画面の上＝史実の東・ナロヴァ川方向）。ユニットの黄の楔が正面で、正面は楔の先の2ヘックス（正面ペア）。正面ペアへの移動は通常コスト、側面は旋回コスト増、背面はさらに重くなります。旋回（60°）の移動力消費は騎兵1・縦隊歩兵1・横隊銃兵2・横隊パイク3・砲兵4・指揮官0。横隊は射撃最大だが側面に弱く、縦隊は移動力+3で速いが移動専用で、白兵・ゴーポーはできず射撃は1/4（ゴーポーは横隊からのみ）。方陣は全方向が正面で対騎兵に強いが、移動できず、射撃は一面分のみで砲撃に弱い。銃兵の射撃で損害が出ることは稀です。詳細は RULEBOOK を参照。</p>
+      <p class="note"><strong>戦術級のルール</strong>：地図は90度回転して表示しています（画面の上＝史実の東・ナロヴァ川方向）。ユニットの黄の楔が正面で、正面は楔の先の2ヘックス（正面ペア）。正面ペアへの移動は通常コスト、側面は旋回コスト増、背面はさらに重くなります。旋回（60°）の移動力消費は騎兵1・縦隊歩兵1・横隊銃兵2・横隊パイク3・砲兵4・指揮官0。横隊は射撃最大だが側面に弱く、縦隊は移動力+3で速く、戦闘もできるが戦闘力は半分（射撃・白兵とも。ゴーポーは横隊からのみ）。方陣は全方向が正面で対騎兵に強いが、移動できず、射撃は一面分のみで砲撃に弱い。銃兵の射撃で損害が出ることは稀です。詳細は RULEBOOK を参照。</p>
     </section>
     <section id="log-wrap">
       <h2>戦闘ログ</h2>
@@ -71,10 +71,10 @@
     <div class="title-block">
       <div class="title-main">NARVA <span class="title-year">1700</span></div>
       <div class="title-sub">Slaget vid Narva</div>
-      <div class="title-jp">ナルヴァの戦い ・ 戦術級 <span class="title-ver">0.17</span></div>
+      <div class="title-jp">ナルヴァの戦い ・ 戦術級 <span class="title-ver">0.18</span></div>
     </div>
     <p>1700年11月30日（グレゴリオ暦）。大北方戦争の初戦。18歳のカール12世率いるスウェーデンの救援軍は、ナルヴァを包囲するロシア軍（ド・クロワ指揮）の環状築城線に、吹雪の中から強襲をかけた。</p>
-    <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。大隊は銃兵中隊とパイク中隊の混成で編成され（スウェーデン大隊は両翼が銃兵・中央がパイク）、大隊長と将軍の指揮が士気と回復を左右します。歩兵中隊は横隊／縦隊／方陣を切り替えられます。縦隊は移動専用で、突撃するには横隊への展開が必要です。地図は90度回転して表示しており、画面の上方向が史実の東（ナロヴァ川方向）に当たります。スウェーデン軍は下から上へ攻め上がります。</p>
+    <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。大隊は銃兵中隊とパイク中隊の混成で編成され（スウェーデン大隊は両翼が銃兵・中央がパイク）、大隊長と将軍の指揮が士気と回復を左右します。歩兵中隊は横隊／縦隊／方陣を切り替えられます。縦隊でも戦えますが戦闘力は半分で、突撃（ゴーポー）には横隊への展開が必要です。地図は90度回転して表示しており、画面の上方向が史実の東（ナロヴァ川方向）に当たります。スウェーデン軍は下から上へ攻め上がります。</p>
     <p><strong>目的</strong>：スウェーデン軍は築城線を突破し、ロシア軍を崩壊させて包囲を解く。ロシア軍は線を守り切り、強襲を撃退する。ロシア軍の損害が蓄積すると「総崩れ」が始まり、兵は上部左のカンペルホルム橋へ殺到する。橋を渡れるのは1ターンに5ユニットまでで、殺到しすぎると橋が落ちることもある。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
     <h3>指揮する軍</h3>
     <label><img src="images/carolean-march.webp" alt="吹雪の中を行進するカロリン兵"><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 数で劣る救援軍の中隊を操り、縦隊の機動と横隊からのゴーポーで築城線を破る。第3ターンからの吹雪は味方する</label>
@@ -112,9 +112,9 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261130-tac18"></script>
-<script src="js/sound.js?v=20261130-tac18"></script>
-<script src="js/snowfx.js?v=20261130-tac18"></script>
-<script src="js/game.js?v=20261130-tac18"></script>
+<script src="js/scenario.js?v=20261201-tac19"></script>
+<script src="js/sound.js?v=20261201-tac19"></script>
+<script src="js/snowfx.js?v=20261201-tac19"></script>
+<script src="js/game.js?v=20261201-tac19"></script>
 </body>
 </html>
