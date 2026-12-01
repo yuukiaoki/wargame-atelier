@@ -581,15 +581,22 @@ const u = state.selected;
 if (!u) return;
 formSelectedTo(FORM_ORDER[(FORM_ORDER.indexOf(u.form) + 1) % FORM_ORDER.length]);
 }
-// 隊形ボタンの有効／無効を選択中ユニットの状態に合わせる。移動済み（移動力が
-// 最大でない）ユニットでは隊形変更ボタンが使えないことが分かるようにする。
+// 隊形ボタンの表示／有効・無効を選択中ユニットの状態に合わせる。現在の
+// 陣形のボタンは非表示にし（0.112の圧縮）、移動済み（移動力が最大でない）
+// ユニットでは残りのボタンが使えないことが分かるよう無効化する。
 function refreshFormButtons() {
 const u = state.selected;
 const can = !!(u && state.phase === state.player && !state.busy &&
 u.side === state.player && onMap(u) && canChangeForm(u));
 for (const f of FORM_ORDER) {
 const btn = document.getElementById("form-" + f);
-if (btn) btn.disabled = !can || u.form === f;
+if (!btn) continue;
+// 0.112：選択中ユニットの現在の陣形のボタンは非表示にして操作バーを
+// 圧縮する（歩兵を選択中のときだけ。変更不可のときは、残りのボタンが
+// 従来どおり無効化されて分かるようにする）
+const isCurrent = !!(u && isInfantry(u) && u.form === f);
+btn.style.display = isCurrent? "none": "";
+btn.disabled = !can;
 }
 refreshBnFormButtons();
 }
@@ -620,10 +627,14 @@ const cmd = bnCommanderOf(u);
 const canBase = !!(cmd && state.phase === state.player && !state.busy &&
 u.side === state.player && onMap(u));
 const group = cmd? bnCompaniesOf(u): [];
+// 大隊の全中隊が同じ陣形でそろっているときは、それを「大隊の現在の
+// 陣形」としてそのボタンも非表示にする（0.112、個別ボタンと同じ圧縮方針。
+// 陣形が混在しているときは現在の陣形が定まらないため全て出す）
+const uniformForm = (group.length && group.every(v => v.form === group[0].form))? group[0].form: null;
 for (const f of FORM_ORDER) {
 const btn = document.getElementById("bn-form-" + f);
 if (!btn) continue;
-btn.style.display = cmd? "": "none";
+btn.style.display = (cmd && f!== uniformForm)? "": "none";
 btn.disabled = !canBase || !group.some(v => canChangeForm(v) && v.form!== f);
 }
 }
@@ -1899,6 +1910,30 @@ function updateUnitArt(u) {
     img.alt = UNIT_ART_ALT[src] || "";
   }
 }
+// ---------- 重ねパネル（ユニット情報／地形／ログ／ヘルプ） ----------
+// 画面固定レイアウト（0.112）では情報系の表示をすべてマップへの重ね
+// パネルとし、同時に開くのは1つだけとする。各パネルは✕ボタンで閉じ、
+// 地形／ログ／ヘルプは操作バーのトグルボタンから開く。ユニット情報は
+// ユニット／地形の表示（showUnitInfo）に連動して開閉する。従来は
+// ページ下部に常時表示されていた遊び方の長文はヘルプパネルへ移した。
+const PANEL_IDS = ["unit-info", "legend", "log-wrap", "help-panel"];
+function setPanelVisible(id, vis) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle("hidden-panel", !vis);
+}
+function showPanel(id) {
+  for (const p of PANEL_IDS) setPanelVisible(p, p === id);
+  if (id === "log-wrap") {
+    const el = document.getElementById("log");
+    if (el) el.scrollTop = el.scrollHeight;
+  }
+}
+function hidePanel(id) { setPanelVisible(id, false); }
+function togglePanel(id) {
+  const el = document.getElementById(id);
+  if (el && !el.classList.contains("hidden-panel")) hidePanel(id);
+  else showPanel(id);
+}
 function showUnitInfo(u, col, row) {
   updateUnitArt(u);
   const el = document.getElementById("unit-detail");
@@ -1924,6 +1959,10 @@ function showUnitInfo(u, col, row) {
       : `地形：${t.name}（移動コスト ${t.cost}、防御ボーナス +${t.def}）`;
   }
   refreshFormButtons();
+  // 重ねパネルの連動：ユニット／地形を表示するときは情報パネルを開き、
+  // 選択解除（ユニットも座標も渡されない呼び出し）のときは閉じる
+  if (u || col !== undefined) showPanel("unit-info");
+  else hidePanel("unit-info");
 }
 function afterAction(sel, c, r) {
   state.reachable = new Map();
@@ -3027,6 +3066,13 @@ document.getElementById("form-square").addEventListener("click", () => formSelec
 document.getElementById("bn-form-line").addEventListener("click", () => formBattalionTo("line"));
 document.getElementById("bn-form-column").addEventListener("click", () => formBattalionTo("column"));
 document.getElementById("bn-form-square").addEventListener("click", () => formBattalionTo("square"));
+document.getElementById("toggle-legend").addEventListener("click", () => togglePanel("legend"));
+document.getElementById("toggle-log").addEventListener("click", () => togglePanel("log-wrap"));
+document.getElementById("toggle-help").addEventListener("click", () => togglePanel("help-panel"));
+document.getElementById("unit-close").addEventListener("click", () => hidePanel("unit-info"));
+document.getElementById("legend-close").addEventListener("click", () => hidePanel("legend"));
+document.getElementById("log-close").addEventListener("click", () => hidePanel("log-wrap"));
+document.getElementById("help-close").addEventListener("click", () => hidePanel("help-panel"));
 // 開始画面（start-overlay）か終了画面（end-overlay）が表示されているか。
 // 表示中はキーボードショートカットを全て無効にする。
 function anyOverlayOpen() {
