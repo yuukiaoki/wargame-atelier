@@ -7,7 +7,11 @@ body {
   color: #232a33;
   /* 0.25：画面固定レイアウト。ページ自体はスクロールさせず、全体を
      ビューポートの高さに収める。マップ内のパン／ピンチは canvas の
-     touch-action: none で従来どおりマップ内に完結する */
+     touch-action: none で従来どおりマップ内に完結する。
+     0.26：マップを左寄せにし、情報パネルを縮小。ユーザーは Muse
+     アプリ内ブラウザのポップアップで遊んでおり、そこではページ
+     自体のスクロールが効かないため、全てのスクロールを要素内部
+     （開始／終了カード・重ねパネル・ログ）で完結させる */
   height: 100vh;
   height: 100dvh;
   display: flex;
@@ -91,7 +95,11 @@ main {
   min-height: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  /* 0.26：センタリングをやめて左寄せにする。余白は右側に寄り、
+     右上の情報パネルがマップ本体ではなく余白に重なる形になる。
+     ズームボタン（#zoom-float）は #map-area 左上＝マップ左上隅の
+     位置のまま */
+  justify-content: flex-start;
 }
 canvas#map {
   max-width: 100%;
@@ -197,7 +205,8 @@ button#sound-toggle, button#volume-btn {
 #unit-info {
   top: 8px;
   right: 8px;
-  width: min(330px, 84%);
+  /* 0.26：幅を 330px → 280px（約15%減）に縮小 */
+  width: min(280px, 84%);
   max-height: calc(100% - 16px);
 }
 #unit-detail { margin: 0; font-size: 14px; line-height: 1.6; }
@@ -205,6 +214,9 @@ button#sound-toggle, button#volume-btn {
   display: block;
   width: 100%;
   height: auto;
+  /* 0.26：イラストに高さ上限を設け、テキスト情報を圧迫しない */
+  max-height: 140px;
+  object-fit: cover;
   border-radius: 8px;
   margin: 0 0 8px;
   background: #dde3e8;
@@ -212,7 +224,8 @@ button#sound-toggle, button#volume-btn {
 #legend {
   top: 8px;
   left: 62px;
-  width: min(330px, 80%);
+  /* 0.26：情報パネルと幅を揃えて 330px → 280px */
+  width: min(280px, 80%);
   max-height: calc(100% - 16px);
 }
 #legend ul {
@@ -240,7 +253,8 @@ button#sound-toggle, button#volume-btn {
 #help-panel {
   top: 8px;
   left: 62px;
-  width: min(440px, 88%);
+  /* 0.26：長文のため情報パネルよりは広く残しつつ 440px → 400px */
+  width: min(400px, 88%);
   max-height: calc(100% - 16px);
 }
 #help-panel p { margin: 0; font-size: 13.5px; line-height: 1.6; }
@@ -284,6 +298,8 @@ button#sound-toggle, button#volume-btn {
     width: auto;
     max-height: 62%;
   }
+  /* 下部シート表示ではイラストの上限をさらに低くする */
+  #unit-art { max-height: 110px; }
   #zoom-float button { width: 42px; height: 42px; }
 }
 #start-overlay, #end-overlay {
@@ -295,6 +311,11 @@ button#sound-toggle, button#volume-btn {
   justify-content: center;
   padding: 16px;
   z-index: 10;
+  /* 0.26：ページスクロールが効かない環境（Muse アプリ内ブラウザ）
+     でも詰まらないよう、オーバーレイ自体にも内部スクロールを持たせる。
+     通常はカード（.card）内部のスクロールで完結する */
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 #end-overlay.hidden { display: none; }
 .card {
@@ -306,7 +327,9 @@ button#sound-toggle, button#volume-btn {
   width: 100%;
   padding: 22px 24px;
   max-height: 88vh;
+  /* カード内部でスクロールが完結する（ページスクロール前提にしない） */
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .card h2 {
   margin-top: 0;
@@ -400,4 +423,6 @@ button#sound-toggle, button#volume-btn {
 /* レイアウトの変遷：0.19 で操作部をマップ直下へ移し、0.25 で画面固定
    レイアウトに再構成した（ページはスクロールせず、マップが残りの
    高さをすべて使う。情報系はマップへの重ねパネル、ズームはマップ
-   左上の半透明フローティングボタン） */
+   左上の半透明フローティングボタン）。0.26 でマップを左寄せに
+   変え、情報パネルを縮小。全てのスクロールは要素内部で完結させる
+   （Muse アプリ内ブラウザではページスクロールが効かないため） */
