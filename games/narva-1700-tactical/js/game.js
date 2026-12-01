@@ -760,13 +760,19 @@ const die = 1 + Math.floor(Math.random() * 6);
 const raw = CRT[crtColumn(ratio)][die - 1][1];
 // 第10版: 銃撃の損害は「ほとんどない」水準に引き下げた。CRTで大損害（守備側
 // 損害2以上）が出たうえで、効果判定ダイスでも6が出た場合に限り1損害と隊形の
-// 乱れを与える。それ以外は損害も乱れも発生しない（期待損害は従来の1割以下）。
+// 乱れを与える（期待損害は従来の1割以下）。この損害の条件は 0.111 でも
+// 一切変更していない。
+// 0.111（混乱中心の再調整）: 損害とは別に、素の損害が1以上で効果ダイスが
+// 5のときは、損害なしで隊形の乱れだけを与える。遠距離の銃撃の主効果は
+// 殺傷よりも隊列の動揺であるという理解に基づき、射撃に「撃って崩して
+// から突撃する」役割を持たせるための変更。素の損害0では何も起きない。
 const effectDie = 1 + Math.floor(Math.random() * 6);
 const dLoss = (raw >= 2 && effectDie === 6)? 1: 0;
-log(`🔫 ${sideLabel(attacker.side)}・${attacker.name} が斉射（射撃力${fStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}・効果${effectDie}：守-${dLoss}${dLoss? "＋隊形の乱れ": ""}`);
+const disorderOnly = dLoss === 0 && raw >= 1 && effectDie === 5;
+log(`🔫 ${sideLabel(attacker.side)}・${attacker.name} が斉射（射撃力${fStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}・効果${effectDie}：守-${dLoss}${dLoss? "＋隊形の乱れ": disorderOnly? "＋隊形の乱れのみ": ""}`);
 fxFire(defender, die);
 applyLoss(defender, dLoss);
-if (defender.alive && dLoss) addDisorder(defender, 1);
+if (defender.alive && (dLoss || disorderOnly)) addDisorder(defender, 1);
 attacker.attacked = true;
 noteBreach();
 checkVictory();
