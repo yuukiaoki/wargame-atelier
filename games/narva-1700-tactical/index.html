@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>NARVA 1700 ナルヴァ・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261201-tac19">
+<link rel="stylesheet" href="css/style.css?v=20261201-tac20">
 </head>
 <body>
 <canvas id="snowfx" aria-hidden="true"></canvas>
 <header>
-  <h1><span class="h1-main">NARVA 1700</span> <span class="h1-jp">ナルヴァ・戦術級</span> <span class="h1-ver">0.18</span></h1>
+  <h1><span class="h1-main">NARVA 1700</span> <span class="h1-jp">ナルヴァ・戦術級</span> <span class="h1-ver">0.19</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 20</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -24,13 +24,6 @@
 <main>
   <div id="map-wrap">
     <canvas id="map" width="1176" height="1386"></canvas>
-  </div>
-  <aside id="panel">
-    <section id="unit-info">
-      <h2>ユニット情報</h2>
-      <img id="unit-art" src="images/carolean-march.webp" alt="吹雪の中を行進するカロリン兵">
-      <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>1ヘックス＝1中隊。ユニットは棒で表示され、横隊は正面と直交する横棒、縦隊は正面に沿う縦棒です。棒の小さな旗は所属大隊（連隊）の連隊旗、透けた文字は指揮官名（大隊名）です。自軍ユニットを選ぶと移動できるヘックスが光ります（オレンジ色は旋回コスト込みの経路）。黄の楔がユニットの向きで、正面は楔の先にある2ヘックスです。Q（左）／E（右）キーか旋回ボタンで向きを変えられます。歩兵中隊は隊形ボタンか F キーで横隊／縦隊／方陣を切り替えられます（移動力が最大のときだけ変更でき、変更すると移動力を使い切ります。移動した後は変更できません）。方陣は全方向が正面で騎兵に強い代わり、移動できず、射撃は一面分のみで、砲撃には弱くなります。銃兵中隊は射程2・正面の扇形内の敵を射撃でき、砲兵は射程10まで砲撃できます。指揮官を選ぶと指揮範囲が青く表示されます。スウェーデン歩兵中隊は「ゴーポー突撃（G）」も宣言できます。<br>盤面は拡大・縮小ボタン／マウスホイール／ピンチで 0.5〜2.5 倍にズームでき、ドラッグでパンできます（タップ選択と競合しません）。「全体表示」で盤面全体に戻ります。</p>
-    </section>
     <section id="controls">
       <button id="end-phase" type="button">フェイズ終了（Space）</button>
       <button id="rot-left" type="button">↺ 左旋回（Q）</button>
@@ -43,6 +36,13 @@
       <button id="zoom-out" type="button">縮小（－）</button>
       <button id="zoom-fit" type="button">全体表示（0）</button>
       <button id="restart" type="button">最初から</button>
+    </section>
+  </div>
+  <aside id="panel">
+    <section id="unit-info">
+      <h2>ユニット情報</h2>
+      <img id="unit-art" src="images/carolean-march.webp" alt="吹雪の中を行進するカロリン兵">
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。<br>1ヘックス＝1中隊。ユニットは棒で表示され、横隊は正面と直交する横棒、縦隊は正面に沿う縦棒です。棒の小さな旗は所属大隊（連隊）の連隊旗、透けた文字は指揮官名（大隊名）です。自軍ユニットを選ぶと移動できるヘックスが光ります（オレンジ色は旋回コスト込みの経路）。黄の楔がユニットの向きで、正面は楔の先にある2ヘックスです。Q（左）／E（右）キーか旋回ボタンで向きを変えられます。歩兵中隊は隊形ボタンか F キーで横隊／縦隊／方陣を切り替えられます（移動力が最大のときだけ変更でき、変更すると移動力を使い切ります。移動した後は変更できません）。方陣は全方向が正面で騎兵に強い代わり、移動できず、射撃は一面分のみで、砲撃には弱くなります。銃兵中隊は射程2・正面の扇形内の敵を射撃でき、砲兵は射程10まで砲撃できます。指揮官を選ぶと指揮範囲が青く表示されます。スウェーデン歩兵中隊は「ゴーポー突撃（G）」も宣言できます。<br>盤面は拡大・縮小ボタン／マウスホイール／ピンチで 0.5〜2.5 倍にズームでき、ドラッグでパンできます（タップ選択と競合しません）。「全体表示」で盤面全体に戻ります。</p>
     </section>
     <section id="legend">
       <h2>地形</h2>
@@ -71,7 +71,7 @@
     <div class="title-block">
       <div class="title-main">NARVA <span class="title-year">1700</span></div>
       <div class="title-sub">Slaget vid Narva</div>
-      <div class="title-jp">ナルヴァの戦い ・ 戦術級 <span class="title-ver">0.18</span></div>
+      <div class="title-jp">ナルヴァの戦い ・ 戦術級 <span class="title-ver">0.19</span></div>
     </div>
     <p>1700年11月30日（グレゴリオ暦）。大北方戦争の初戦。18歳のカール12世率いるスウェーデンの救援軍は、ナルヴァを包囲するロシア軍（ド・クロワ指揮）の環状築城線に、吹雪の中から強襲をかけた。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。大隊は銃兵中隊とパイク中隊の混成で編成され（スウェーデン大隊は両翼が銃兵・中央がパイク）、大隊長と将軍の指揮が士気と回復を左右します。歩兵中隊は横隊／縦隊／方陣を切り替えられます。縦隊でも戦えますが戦闘力は半分で、突撃（ゴーポー）には横隊への展開が必要です。地図は90度回転して表示しており、画面の上方向が史実の東（ナロヴァ川方向）に当たります。スウェーデン軍は下から上へ攻め上がります。</p>
@@ -112,9 +112,9 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261201-tac19"></script>
-<script src="js/sound.js?v=20261201-tac19"></script>
-<script src="js/snowfx.js?v=20261201-tac19"></script>
-<script src="js/game.js?v=20261201-tac19"></script>
+<script src="js/scenario.js?v=20261201-tac20"></script>
+<script src="js/sound.js?v=20261201-tac20"></script>
+<script src="js/snowfx.js?v=20261201-tac20"></script>
+<script src="js/game.js?v=20261201-tac20"></script>
 </body>
 </html>
