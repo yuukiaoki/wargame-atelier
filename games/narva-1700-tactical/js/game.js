@@ -1870,9 +1870,16 @@ if (state.phase!== "over" && state.phase!== state.player) startPhase();
 // ---------- ズーム／パン（ビュー変換） ----------
 // 描画はビュー変換（拡大率 k ＋平行移動 tx, ty）を通す。ワールド座標（center()
 // が返す設計座標）の点 (wx, wy) は、キャンバス座標 (wx*k + tx, wy*k + ty) に
-// 写る。倍率は全体表示（k=1）を基準に 0.5〜2.5 倍。初期表示は全体表示。
-const view = { k: 1, tx: 0, ty: 0 };
-const VIEW_MIN = 0.5, VIEW_MAX = 2.5;
+// 写る。ワールド（盤面）の設計寸法は WORLD_W × WORLD_H で固定し、キャンバス
+// は表示領域（#map-area）いっぱいに広げる。初期表示は盤面全体がキャンバスに
+// ちょうど収まる「フィット」表示（0.121 の自動フィット）。倍率の範囲は
+// フィット倍率を基準に 0.5〜2.5 倍。手動のズーム／パンでフィットは解除
+// され、全体表示（resetView）でフィットに戻る。
+const WORLD_W = 1176, WORLD_H = 1386;
+const view = { k: 1, tx: 0, ty: 0, fit: true, fitK: 1 };
+const VIEW_MIN = 0.5, VIEW_MAX = 2.5; // フィット倍率に対する相対範囲
+function viewMinK() { return view.fitK * VIEW_MIN; }
+function viewMaxK() { return view.fitK * VIEW_MAX; }
 // ---------- 視点反転（0.115） ----------
 // 既定表示で上端に展開する軍（本作ではロシア軍）をプレイヤーが指揮する
 // 場合、盤面を180°反転して表示し、自軍が常に画面下側にいて上方向へ進む
@@ -1881,8 +1888,8 @@ const VIEW_MIN = 0.5, VIEW_MAX = 2.5;
 // 常に正立で描き、位置と向き（棒・楔・アイコンの角度）だけを反転させる。
 let flipped = false;
 const TOP_SIDE = "russia"; // 既定表示で上端に展開する軍
-function worldW() { const c = document.getElementById("map"); return c && c.width ? c.width : 1176; }
-function worldH() { const c = document.getElementById("map"); return c && c.height ? c.height : 1386; }
+function worldW() { return WORLD_W; }
+function worldH() { return WORLD_H; }
 // 表示用の中心座標。反転時はキャンバス中心に対する点対称の位置を返す。
 // ロジックは center() を使い続ける（inFrontFan の方位計算など）。
 function dcenter(col, row) {
@@ -1921,20 +1928,52 @@ function placeCompass() {
 function clampView() {
   const canvas = document.getElementById("map");
   const cw = canvas.width, ch = canvas.height;
-  view.k = Math.min(VIEW_MAX, Math.max(VIEW_MIN, view.k));
-  const w = cw * view.k, h = ch * view.k; // ワールドの広がりはキャンバス設計寸法と一致
+  view.k = Math.min(viewMaxK(), Math.max(viewMinK(), view.k));
+  const w = WORLD_W * view.k, h = WORLD_H * view.k; // ワールドの広がりをキャンバス実寸と比較
   view.tx = w <= cw ? (cw - w) / 2 : Math.min(0, Math.max(cw - w, view.tx));
   view.ty = h <= ch ? (ch - h) / 2 : Math.min(0, Math.max(ch - h, view.ty));
 }
+// フィット表示：盤面全体がキャンバスにちょうど収まる倍率・位置にする
+function fitView() {
+  const canvas = document.getElementById("map");
+  const cw = canvas.width, ch = canvas.height;
+  if (!cw || !ch) return;
+  view.fitK = Math.min(cw / WORLD_W, ch / WORLD_H);
+  view.k = view.fitK;
+  view.tx = (cw - WORLD_W * view.k) / 2;
+  view.ty = (ch - WORLD_H * view.k) / 2;
+  view.fit = true;
+}
 function resetView() {
-  view.k = 1; view.tx = 0; view.ty = 0;
-  clampView();
+  fitView();
+  draw();
+}
+// キャンバスを #map-area の実寸（× devicePixelRatio、上限2・下限1）に
+// 合わせる。フィット中なら再フィットし、手動表示中なら倍率・位置を
+// 保ったまま範囲だけ締め直す。表示領域のサイズ変化（ウィンドウ
+// リサイズ／サイドパネル開閉）への追従は ResizeObserver と window
+// resize から呼ばれ、syncSideArea からも呼ばれる（二重実行は冪等）。
+function resizeMapCanvas() {
+  const area = document.getElementById("map-area");
+  const canvas = document.getElementById("map");
+  if (!area || !canvas || !area.getBoundingClientRect) return;
+  const rect = area.getBoundingClientRect();
+  const w = Math.floor(rect.width), h = Math.floor(rect.height);
+  if (!w || !h) return;
+  const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+  if (canvas.width !== bw) canvas.width = bw;
+  if (canvas.height !== bh) canvas.height = bh;
+  if (view.fit) fitView();
+  else clampView();
+  placeCompass();
   draw();
 }
 // キャンバス座標 (px, py) の下にあるワールド点を固定したまま倍率を変える
 function zoomAt(px, py, factor) {
   const wx = (px - view.tx) / view.k, wy = (py - view.ty) / view.k;
-  view.k = Math.min(VIEW_MAX, Math.max(VIEW_MIN, view.k * factor));
+  view.fit = false; // 手動ズームでフィット解除
+  view.k = Math.min(viewMaxK(), Math.max(viewMinK(), view.k * factor));
   view.tx = px - wx * view.k;
   view.ty = py - wy * view.k;
   clampView();
@@ -1943,6 +1982,7 @@ function zoomAt(px, py, factor) {
 // 矢印キー: 表示位置を1ヘックス分ずつ動かす。(dx, dy) は画面の向きへの
 // 移動量（ヘックス単位）で、盤面の内容は逆向きにずれる。
 function panView(dx, dy) {
+  view.fit = false; // 手動パンでフィット解除
   const step = HEX_SIZE * view.k;
   view.tx -= dx * step;
   view.ty -= dy * step;
@@ -2019,6 +2059,7 @@ function onPointerMove(ev) {
     const dx = p.x - gesture.startX, dy = p.y - gesture.startY;
     if (Math.hypot(dx, dy) > 7) gesture.moved = true;
     if (gesture.moved) {
+      view.fit = false; // ドラッグによるパンでフィット解除
       view.tx = gesture.tx0 + dx;
       view.ty = gesture.ty0 + dy;
       clampView();
@@ -2028,7 +2069,8 @@ function onPointerMove(ev) {
     const [a, b] = [...activePointers.values()];
     const d = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    view.k = Math.min(VIEW_MAX, Math.max(VIEW_MIN, gesture.k0 * d / gesture.d0));
+    view.fit = false; // ピンチズームでフィット解除
+    view.k = Math.min(viewMaxK(), Math.max(viewMinK(), gesture.k0 * d / gesture.d0));
     view.tx = mid.x - gesture.wx * view.k;
     view.ty = mid.y - gesture.wy * view.k;
     clampView();
@@ -2101,6 +2143,7 @@ function syncSideArea() {
   });
   area.classList.toggle("side-empty", !anyOpen);
   placeCompass();
+  resizeMapCanvas(); // 開閉で #map-area の寸法が変わるため（ResizeObserver が拾う場合と二重になっても冪等）
 }
 function setPanelVisible(id, vis) {
   const el = document.getElementById(id);
@@ -3377,11 +3420,15 @@ function draw(now) {
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  ctx.drawImage(getPaper(W, H), 0, 0);
+  // キャンバス全面を背景色で塗る（フィット時のレターボックス余白が
+  // 真っ白や残像にならないように）。紙テクスチャはビュー変換の中で
+  // ワールドの範囲だけに敷く
+  ctx.fillStyle = "#dde3e8";
+  ctx.fillRect(0, 0, W, H);
   // ワールド描画（地形・ハイライト・ラベル・ユニット・演出）はビュー変換を通す
   ctx.save();
   ctx.setTransform(view.k, 0, 0, view.k, view.tx, view.ty);
+  ctx.drawImage(getPaper(WORLD_W, WORLD_H), 0, 0);
   // 砲撃時の画面の微振動（0.117。演出のみ）
   const shAge = now - shakeT0;
   if (shAge >= 0 && shAge < 380) {
@@ -3596,7 +3643,11 @@ document.getElementById("zoom-in").addEventListener("click", zoomInView);
 document.getElementById("zoom-out").addEventListener("click", zoomOutView);
 document.getElementById("zoom-fit").addEventListener("click", () => { sfx("tap"); resetView(); });
 document.getElementById("end-phase").addEventListener("click", endPhase);
-window.addEventListener("resize", placeCompass);
+window.addEventListener("resize", resizeMapCanvas);
+if (typeof ResizeObserver !== "undefined") {
+  const mapAreaEl = document.getElementById("map-area");
+  if (mapAreaEl) new ResizeObserver(() => resizeMapCanvas()).observe(mapAreaEl);
+}
 placeCompass();
 document.getElementById("rot-left").addEventListener("click", () => rotateSelected(1));
 document.getElementById("rot-right").addEventListener("click", () => rotateSelected(-1));
@@ -3736,4 +3787,5 @@ try {
 } catch (e) { /* 保存が使えない環境では既定のB */ }
 refreshSoundUi();
 initGame();
+resizeMapCanvas(); // キャンバスを #map-area の実寸に合わせ、フィット表示で始める
 requestAnimationFrame(animate);
