@@ -207,6 +207,7 @@ phase: "sweden",
 units: [],
 selected: null,
 gapaArmed: false,
+chargeArmed: false,
 reachable: new Map(),
 busy: false,
 log: [],
@@ -336,6 +337,7 @@ state.turn = 1;
 state.phase = "sweden";
 state.selected = null;
 state.gapaArmed = false;
+state.chargeArmed = false;
 state.reachable = new Map();
 state.busy = false;
 state.log = [];
@@ -384,6 +386,8 @@ state.bridgeDown? "橋：崩落": `橋：健在（今ターンの脱出 ${state.
 document.getElementById("end-phase").disabled = state.busy || state.phase!== state.player;
 const gapaBtn = document.getElementById("gapa-toggle");
 if (gapaBtn) gapaBtn.style.display = state.player === "sweden" ? "" : "none"; // Gå på はスウェーデン軍専用（0.115）
+const chargeBtn = document.getElementById("charge-toggle");
+if (chargeBtn) chargeBtn.style.display = state.player === "russia" ? "" : "none"; // 弱い突撃はロシア軍専用（0.119）
 refreshFormButtons();
 }
 
@@ -555,6 +559,32 @@ return;
 }
 sfx("tap");
 setGapaArmed(!state.gapaArmed);
+draw();
+}
+function setChargeArmed(v) {
+state.chargeArmed =!!v;
+const btn = document.getElementById("charge-toggle");
+if (btn) {
+btn.classList.toggle("armed", state.chargeArmed);
+btn.textContent = state.chargeArmed? "突撃：目標を選べ": "突撃（G）";
+}
+}
+function toggleCharge() {
+if (state.phase!== state.player || state.busy) return;
+const u = state.selected;
+if (!u || u.side!== state.player || u.side!== "russia" ||!isInfantry(u) ||
+u.attacked || (u.disorderTurns || 0) > 0) {
+setChargeArmed(false);
+return;
+}
+if (u.form!== "line") { // 弱い突撃も横隊からのみ（0.119）
+log("　突撃は横隊からのみ宣言できます（縦隊・方陣からは宣言できません）。");
+setChargeArmed(false);
+draw();
+return;
+}
+sfx("tap");
+setChargeArmed(!state.chargeArmed);
 draw();
 }
 function rotateSelected(dir) {
@@ -956,7 +986,62 @@ addShock(1, `${defender.name}が背面攻撃を受けた`);
 }
 }
 
-// ---------- ロシア軍の動揺と総崩れ ----------
+// ---------- ロシア軍の弱い突撃（0.119） ----------
+// ロシア歩兵にも横隊からの突撃を許可するが、Gå på とは違って弱い。
+// 迎撃射撃・守備側の士気判定（白兵前の崩壊）はなく、動揺（ショック）も
+// 一切蓄積しない。攻撃修正も +1 のみで、反動の乱れもない。その代わり、
+// 突撃が実らなかった（守備側に損害も退却も与えられなかった）場合に
+// 限り、攻撃側が隊形の乱れの判定を受ける。Gå på は従来どおり
+// スウェーデン歩兵のみのまま変えない。
+const CHARGE_BONUS = 1; // 突撃の攻撃修正（小さい修正。DESIGN-NOTES §25）
+function isChargeUnit(u) { return u.side === "russia" && isInfantry(u); }
+function canCharge(attacker, defender) {
+if (!attacker ||!defender) return false;
+if (!isChargeUnit(attacker)) return false;
+if (attacker.attacked || (attacker.disorderTurns || 0) > 0) return false;
+if (distance(attacker.col, attacker.row, defender.col, defender.row)!== 1) return false;
+const dir = dirBetween(attacker.col, attacker.row, defender.col, defender.row);
+// 突撃は横隊からのみ宣言できる（縦隊・方陣からは不可。Gå på と同じ前提）
+return dir >= 0 && attacker.form === "line" && relOffset(attacker.face, dir) <= 1;
+}
+function resolveCharge(attacker, defender) {
+log(`🐎 ${sideLabel(attacker.side)}・${attacker.name} が突撃を宣言（→ ${defender.name}）。隊列を組んだまま銃剣で押し込む。`);
+attacker.attacked = true;
+const adj = facingAdjusted(attacker, defender);
+const aStr = adj.aStr + CHARGE_BONUS;
+const dStr = adj.dStr;
+const ratio = aStr / dStr;
+const die = 1 + Math.floor(Math.random() * 6);
+let [aLoss, dLoss, dRet] = CRT[crtColumn(ratio)][die - 1];
+if (adj.aspect!== "front" && aLoss < 99) aLoss = Math.max(0, aLoss - 1);
+if (adj.aspect === "rear") dRet += 1;
+log(`⚔ ${sideLabel(attacker.side)}・${attacker.name}（戦力${aStr}・突撃+${CHARGE_BONUS}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：攻-${aLoss === 99? "壊滅": aLoss} 守-${dLoss === 99? "壊滅": dLoss}${dRet? ` 守退却${dRet}`: ""}`);
+fxCombat(defender, die, attacker); // 0.117 の踏み込み・閃光がそのまま効く
+applyLoss(defender, dLoss);
+fxDamage(defender, dLoss);
+if (defender.alive && dLoss >= 2) addDisorder(defender, 1); // 大損害で隊形が乱れる（通常白兵と同じ）
+if (defender.alive && adj.aspect === "rear" && dLoss >= 1) addDisorder(defender, 1);
+if (defender.alive && (dLoss >= 2 || (adj.aspect === "rear" && dLoss >= 1))) fxWobble(defender);
+if (defender.alive && dRet) retreat(defender, dRet, attacker);
+applyLoss(attacker, aLoss);
+fxDamage(attacker, aLoss);
+// 突撃の失敗判定：守備側に損害も退却も与えられなかった場合に限り、
+// 攻撃側が隊形の乱れの判定を受ける（ダイス4以上で乱れ1）。損害を
+// 与えた場合・退却させた場合は判定自体を行わない。
+if (attacker.alive && dLoss === 0 && dRet === 0) {
+const cDie = 1 + Math.floor(Math.random() * 6);
+if (cDie >= 4) {
+addDisorder(attacker, 1);
+fxWobble(attacker);
+fxFloat(attacker, "乱れ", "#bcd8ff");
+log(`　突撃は実らず、${attacker.name} の隊形が乱れた（失敗判定ダイス${cDie}）。`);
+} else {
+log(`　突撃は実らなかったが、${attacker.name} は隊形を保った（失敗判定ダイス${cDie}）。`);
+}
+}
+noteBreach();
+checkVictory();
+}
 function addShock(n, reason) {
 state.shock += n;
 log(`　ロシア軍の動揺が深まる（${reason}、動揺 ${state.shock}）。`);
@@ -1204,6 +1289,27 @@ if (gapaRatio >= need && score > bestScore) { bestScore = score; best = v;}
 }
 return best;
 }
+// ロシア軍AIの弱い突撃の目標選定（0.119）。歩兵は保塁・戦線を死守する
+// 方針と矛盾しないよう、使う条件は控えめにする：有利な間合いでなければ
+// 突撃せず、側背面・弱った敵・乱れた敵は「妙味あり」として敷居を下げる。
+// 難易度Aはやや積極的、Cはさらに慎重（判断の質のみの差）。
+function bestChargeTarget(u) {
+if (!isChargeUnit(u) || (u.disorderTurns || 0) > 0 || u.str <= 2) return null;
+const foes = state.units.filter(v => onMap(v) && v.side === "sweden" && canCharge(u, v));
+if (!foes.length) return null;
+let best = null, bestScore = -Infinity;
+for (const v of foes) {
+const adj = facingAdjusted(u, v);
+const ratio = (adj.aStr + CHARGE_BONUS) / adj.dStr;
+const tempting = adj.aspect!== "front" || v.str <= 2 || (v.disorderTurns || 0) > 0;
+let need = tempting? 1.2: 1.6;
+if (aiExpert(u.side)) need -= 0.2;
+if (!aiSmart(u.side)) need += 0.4;
+const score = ratio - need;
+if (ratio >= need && score > bestScore) { bestScore = score; best = v;}
+}
+return best;
+}
 function effectiveRatio(u, v) {
 const { aStr, dStr} = facingAdjusted(u, v);
 return aStr / dStr;
@@ -1254,7 +1360,7 @@ return false;
 function aiActivate(u) {
 if (u.side === "russia" && state.collapse &&!state.bridgeDown) { aiRout(u); return;}
 if (isInfantry(u) && aiSquareDecision(u)) {
-tryAttackInPlace(u, u.side === "sweden");
+tryAttackInPlace(u, true);
 return;
 }
 if (u.type === "art") aiActivateArt(u);
@@ -1311,12 +1417,16 @@ bumpOcc();
 function aiSetForm(u, form) {
 setForm(u, form);
 }
-// その場での攻撃行動（ゴーポー→白兵→射撃）。実行したら true
+// その場での攻撃行動（特殊突撃→白兵→射撃）。実行したら true。
+// 特殊突撃は軍で異なり、スウェーデン歩兵は Gå på、ロシア歩兵は弱い突撃
+// （0.119）。どちらも対象外の軍では目標選定が null を返す。
 function tryAttackInPlace(u, allowGapa) {
 if (u.attacked ||!onMap(u)) return false;
 if (allowGapa) {
 const g = bestGapaTarget(u);
 if (g) { resolveGapa(u, g); return true;}
+const c = bestChargeTarget(u);
+if (c) { resolveCharge(u, c); return true;}
 }
 const foe = bestAttackTarget(u);
 if (foe && effectiveRatio(u, foe) >= 0.9) { resolveCombat(u, foe); return true;}
@@ -1543,14 +1653,14 @@ const atPost = post0 && u.col === post0[0] && u.row === post0[1];
 if (u.form === "column") {
 if (atPost) {
 aiSetForm(u, "line");
-tryAttackInPlace(u, false); // 展開後の射撃（横隊なので隣接白兵も可）
+tryAttackInPlace(u, true); // 展開後の攻撃（横隊なので隣接白兵・弱い突撃も可）
 return;
 }
 // B以上: 担当ヘックスの手前でも、戦闘敵（中隊・騎兵）が3ヘックス以内に
 // 迫れば、その場で横隊に展開して迎え撃つ（脅威での展開判断）。
 if (aiSmart(u.side) && combatFoeDist(u) <= 3) {
 aiSetForm(u, "line");
-tryAttackInPlace(u, false);
+tryAttackInPlace(u, true);
 return;
 }
 // 移動中はそのまま担当ヘックスへ向かう（下の処理に任せる。0.18で
@@ -1585,12 +1695,12 @@ return s;
 });
 }
 }
-if (tryAttackInPlace(u, false)) return;
+if (tryAttackInPlace(u, true)) return;
 // 担当ヘックスへ戻る（退却させられた場合・欠け埋めの移動）
 const post = rusPostFor(u);
 if (post && (u.col!== post[0] || u.row!== post[1])) {
 moveToward(u, (c, r) => distance(c, r, post[0], post[1]) * 100 + terrainAt(c, r).cost);
-tryAttackInPlace(u, false);
+tryAttackInPlace(u, true);
 }
 }
 
@@ -1725,6 +1835,7 @@ advancePhase();
 function advancePhase() {
 state.selected = null;
 setGapaArmed(false);
+setChargeArmed(false);
 state.reachable = new Map();
 if (state.phase === "sweden") {
 state.phase = "russia";
@@ -2015,15 +2126,16 @@ function showUnitInfo(u, col, row) {
   if (u) {
     const t = terrainAt(u.col, u.row);
     const gapaNote = u.side === "sweden"; // Gå på の可否表示はスウェーデン歩兵のみ（0.115）
+    const chargeNote = u.side === "russia"; // 弱い突撃の可否表示はロシア歩兵のみ（0.119）
     const formNote = isInfantry(u)
-      ? (u.form === "line" ? `横隊（射撃最大${gapaNote ? "・Gå på 可" : ""}・旋回遅・側面に弱い）` : u.form === "column" ? `縦隊（移動力+3・難地形に速い・旋回速・射撃／白兵の戦闘力は半分${gapaNote ? "・Gå på 不可" : ""}）` : "方陣（全方向が正面・対騎兵に強い・移動不可・射撃は一面分・砲撃に弱い）")
+      ? (u.form === "line" ? `横隊（射撃最大${gapaNote ? "・Gå på 可" : ""}${chargeNote ? "・突撃 可" : ""}・旋回遅・側面に弱い）` : u.form === "column" ? `縦隊（移動力+3・難地形に速い・旋回速・射撃／白兵の戦闘力は半分${gapaNote ? "・Gå på 不可" : ""}${chargeNote ? "・突撃 不可" : ""}）` : "方陣（全方向が正面・対騎兵に強い・移動不可・射撃は一面分・砲撃に弱い）")
       : "—";
     el.innerHTML = `<strong>${u.name}</strong>（${sideLabel(u.side)}・${TYPE_NAMES[u.type]}${u.bnName ? "／" + u.bnName : ""}）<br>` +
       `戦力 ${u.str} / ${u.maxStr}（攻撃時 ${attackStrength(u)}・防御時 ${defenseStrength(u, true)}${u.type === "mus" ? `・射撃力 ${fireStrength(u, u)}` : ""}）<br>` +
       `向き：${u.form === "square" ? "なし（方陣は全方向が正面）" : DIR_NAMES[u.face]}／地形：${t.name}／練度：${QUALITY_NAMES[u.quality]}／隊形：${formNote}<br>` +
       `指揮：${inCommand(u) ? "指揮下（乱れ回復・士気に有利）" : "指揮外（ペナルティなし）"}` +
       (u.type === "cmd" ? `<br>指揮範囲：自大隊の中隊へ ${cmdRange.bn} ヘックス以内` : u.type === "gen" ? `<br>指揮範囲：全軍へ ${cmdRadiusOf(u)} ヘックス以内` : "") +
-      ((u.disorderTurns || 0) > 0 ? `<br>⚠ 隊形の乱れ ${u.disorderTurns}（攻撃・防御-1${u.side === "sweden" && isInfantry(u) ? "、Gå på 不可" : ""}）` : "") +
+      ((u.disorderTurns || 0) > 0 ? `<br>⚠ 隊形の乱れ ${u.disorderTurns}（攻撃・防御-1${u.side === "sweden" && isInfantry(u) ? "、Gå på 不可" : ""}${u.side === "russia" && isInfantry(u) ? "、突撃 不可" : ""}）` : "") +
       (u.side === "sweden" && u.type === "cav" && (u.chargeDist || 0) >= 2 ? `<br>楔・密集突撃の勢い：今フェイズ ${u.chargeDist} ヘックス駆けて攻撃+${u.chargeDist >= 3 ? 2 : 1}` : "") +
       (u.side === state.player && state.phase === state.player ? `<br>移動力：残り ${u.mpLeft}（移動：${u.moved ? "一部使用" : "未使用"}／攻撃：${u.attacked ? "済" : "可"}）　旋回 Q（左）／E（右）・隊形変更 F（歩兵のみ、移動前のみ可＝変更で移動力を使い切る）` : "") +
       (u.side === "russia" && u.col === BRIDGE.col && u.row === BRIDGE.row && !state.bridgeDown
@@ -2051,6 +2163,7 @@ function afterAction(sel, c, r) {
 function selectUnit(u) {
   state.selected = u;
   setGapaArmed(false);
+  setChargeArmed(false);
   sfx("tap");
   state.reachable = (!u.attacked && u.mpLeft > 0) ? computeReachable(u) : new Map();
   showUnitInfo(u);
@@ -2059,6 +2172,7 @@ function selectUnit(u) {
 function clearSelection() {
   state.selected = null;
   setGapaArmed(false);
+  setChargeArmed(false);
   state.reachable = new Map();
   showUnitInfo(null);
   draw();
@@ -2104,6 +2218,12 @@ function onTap(ev) {
     if (state.gapaArmed && canGapa(sel, clicked)) {
       setGapaArmed(false);
       resolveGapa(sel, clicked);
+      afterAction(sel, c, r);
+      return;
+    }
+    if (state.chargeArmed && canCharge(sel, clicked)) {
+      setChargeArmed(false);
+      resolveCharge(sel, clicked);
       afterAction(sel, c, r);
       return;
     }
@@ -3427,6 +3547,7 @@ placeCompass();
 document.getElementById("rot-left").addEventListener("click", () => rotateSelected(1));
 document.getElementById("rot-right").addEventListener("click", () => rotateSelected(-1));
 document.getElementById("gapa-toggle").addEventListener("click", toggleGapa);
+document.getElementById("charge-toggle").addEventListener("click", toggleCharge);
 document.getElementById("form-line").addEventListener("click", () => formSelectedTo("line"));
 document.getElementById("form-column").addEventListener("click", () => formSelectedTo("column"));
 document.getElementById("form-square").addEventListener("click", () => formSelectedTo("square"));
@@ -3463,7 +3584,7 @@ document.addEventListener("keydown", (ev) => {
   const lk = k && k.length === 1 ? k.toLowerCase() : k;
   if (lk === "q") rotateSelected(1);
   else if (lk === "e") rotateSelected(-1);
-  else if (lk === "g") toggleGapa();
+  else if (lk === "g") { toggleGapa(); toggleCharge(); }
   else if (lk === "f") formSelected();
   else if (k === "1") formSelectedTo("line");
   else if (k === "2") formSelectedTo("column");
