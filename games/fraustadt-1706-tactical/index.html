@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>FRAUSTADT 1706 フラウシュタット・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="css/style.css?v=20261201-frau7">
+<link rel="stylesheet" href="css/style.css?v=20261201-frau8">
 </head>
 <body>
 <canvas id="snowfx" aria-hidden="true"></canvas>
 <header>
-  <h1><span class="h1-main">FRAUSTADT 1706</span> <span class="h1-jp">フラウシュタット・戦術級</span> <span class="h1-ver">0.27</span></h1>
+  <h1><span class="h1-main">FRAUSTADT 1706</span> <span class="h1-jp">フラウシュタット・戦術級</span> <span class="h1-ver">0.28</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 24</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -30,7 +30,13 @@
       <button id="zoom-in" type="button" aria-label="拡大">＋</button>
       <button id="zoom-out" type="button" aria-label="縮小">－</button>
       <button id="zoom-fit" type="button" aria-label="全体表示">全体</button>
-      <button id="end-phase" type="button" title="フェイズ終了（Space）" aria-label="フェイズ終了">⏭︎</button>
+      <button id="end-phase" type="button" title="フェイズ終了（Space）" aria-label="フェイズ終了">⏭ フェイズ終了</button>
+    </div>
+    <div id="compass" aria-hidden="true">
+      <span class="cmp cmp-up" id="cmp-up">東</span>
+      <span class="cmp cmp-right" id="cmp-right">南</span>
+      <span class="cmp cmp-down" id="cmp-down">西</span>
+      <span class="cmp cmp-left" id="cmp-left">北</span>
     </div>
       </div>
       <div id="side-area" class="side-empty">
@@ -52,7 +58,7 @@
         <li><span class="sw marsh"></span>凍った湿地</li>
       </ul>
       <p class="note">村落・林・障害物は防御側に戦力+1。障害物は移動コストが大きく、騎兵がその上の敵を攻めると-1。連合軍の退路は上端の街道の出口で、総崩れの後は1ターンに4ユニットまで脱出できます。スウェーデン軍が退路に達すると脱出は一切できなくなります。</p>
-      <p class="note"><strong>戦術級のルール</strong>：地図は90度回転して表示しています（画面の上＝史実の東・フラウシュタット方向）。ユニットの黄の楔が正面で、正面は楔の先の2ヘックス（正面ペア）。正面ペアへの移動は通常コスト、側面は旋回コスト増、背面はさらに重くなります。旋回（60°）の移動力消費は騎兵1・縦隊歩兵1・横隊銃兵2・横隊パイク3・砲兵4・指揮官0。横隊は射撃最大だが側面に弱く、縦隊は移動力+3で速く、射撃・白兵戦も可能だが戦闘力は半分（ゴーポーは横隊からのみ）。方陣は全方向が正面で対騎兵に強いが、移動できず、射撃は一面分のみで砲撃に弱い。ロシア歩兵は退却せず踏みとどまるため、損害を受けやすい代わりに戦線が崩れにくくなっています。銃兵の射撃で損害が出ることは稀です。詳細は RULEBOOK を参照。</p>
+      <p class="note"><strong>戦術級のルール</strong>：地図は90度回転して表示しています（画面の上＝史実の東・フラウシュタット方向）。ユニットの黄の楔が正面で、正面は楔の先の2ヘックス（正面ペア）。正面ペアへの移動は通常コスト、側面は旋回コスト増、背面はさらに重くなります。旋回（60°）の移動力消費は騎兵1・縦隊歩兵1・横隊銃兵2・横隊パイク3・砲兵4・指揮官0。横隊は射撃最大だが側面に弱く、縦隊は移動力+3で速く、射撃・白兵戦も可能だが戦闘力は半分（Gå på は横隊からのみ）。方陣は全方向が正面で対騎兵に強いが、移動できず、射撃は一面分のみで砲撃に弱い。ロシア歩兵は退却せず踏みとどまるため、損害を受けやすい代わりに戦線が崩れにくくなっています。銃兵の射撃で損害が出ることは稀です。詳細は RULEBOOK を参照。</p>
     </section>
     <section id="log-wrap" class="side-panel hidden-panel">
       <button id="log-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
@@ -62,20 +68,20 @@
     <section id="help-panel" class="side-panel hidden-panel">
       <button id="help-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
       <h2>遊び方</h2>
-      <p>ユニットをタップすると情報が表示されます。<br>1ヘックス＝1中隊。ユニットは棒で表示され、横隊は正面と直交する横棒、縦隊は正面に沿う縦棒です。棒の小さな旗は所属大隊（連隊）の連隊旗、透けた文字は指揮官名（大隊名）です。自軍ユニットを選ぶと移動できるヘックスが光ります（オレンジ色は旋回コスト込みの経路）。黄の楔がユニットの向きで、正面は楔の先にある2ヘックスです。Q（左）／E（右）キーか旋回ボタンで向きを変えられます。歩兵中隊は隊形ボタンか F キーで横隊／縦隊／方陣を切り替えられます（移動力が最大のときだけ変更でき、変更すると移動力を使い切ります。移動した後は変更できません）。大隊長を選ぶと、その大隊の全中隊をまとめて隊形変更するボタン（「大隊を横隊に」など）も現れます（変更できるのは移動力が最大のときの中隊だけで、変更した中隊は移動力を使い切ります）。縦隊でも射撃・白兵戦はできますが、戦闘力は横隊の半分になります。方陣は全方向が正面で騎兵に強い代わり、移動できず、射撃は一面分のみで、砲撃には弱くなります。銃兵中隊は射程2・正面の扇形内の敵を射撃でき、砲兵は射程10まで砲撃できます（砲兵は連合軍のみ）。指揮官を選ぶと指揮範囲が青く表示されます。スウェーデン歩兵中隊は「ゴーポー突撃（G）」も宣言できます。<br>盤面はマップ左上の拡大・縮小ボタン／マウスホイール／ピンチで 0.5〜2.5 倍にズームでき、ドラッグでパンできます（タップ選択と競合しません）。「全体表示」で盤面全体に戻ります。</p>
+      <p>ユニットをタップすると情報が表示されます。<br>1ヘックス＝1中隊。ユニットは棒で表示され、横隊は正面と直交する横棒、縦隊は正面に沿う縦棒です。棒の小さな旗は所属大隊（連隊）の連隊旗、透けた文字は指揮官名（大隊名）です。自軍ユニットを選ぶと移動できるヘックスが光ります（オレンジ色は旋回コスト込みの経路）。黄の楔がユニットの向きで、正面は楔の先にある2ヘックスです。Q（左）／E（右）キーか旋回ボタンで向きを変えられます。歩兵中隊は隊形ボタンか F キーで横隊／縦隊／方陣を切り替えられます（移動力が最大のときだけ変更でき、変更すると移動力を使い切ります。移動した後は変更できません）。大隊長を選ぶと、その大隊の全中隊をまとめて隊形変更するボタン（「大隊を横隊に」など）も現れます（変更できるのは移動力が最大のときの中隊だけで、変更した中隊は移動力を使い切ります）。縦隊でも射撃・白兵戦はできますが、戦闘力は横隊の半分になります。方陣は全方向が正面で騎兵に強い代わり、移動できず、射撃は一面分のみで、砲撃には弱くなります。銃兵中隊は射程2・正面の扇形内の敵を射撃でき、砲兵は射程10まで砲撃できます（砲兵は連合軍のみ）。指揮官を選ぶと指揮範囲が青く表示されます。スウェーデン歩兵中隊は「Gå på 突撃（G）」も宣言できます。<br>盤面はマップ左上の拡大・縮小ボタン／マウスホイール／ピンチで 0.5〜2.5 倍にズームでき、ドラッグでパンできます（タップ選択と競合しません）。「全体表示」で盤面全体に戻ります。選んだ軍が上部に展開する軍（連合軍）の場合、盤面は180°回転して自軍が下側に表示されます。方角はマップ右上の方位表示で確認できます。</p>
     </section>
       </div>
     </div>
     <section id="controls">
-      <button id="rot-left" type="button" title="左旋回（Q）" aria-label="左旋回">↺</button>
-      <button id="rot-right" type="button" title="右旋回（E）" aria-label="右旋回">↻</button>
+      <button id="rot-left" type="button" title="左旋回（Q）" aria-label="左旋回">↺ 左</button>
+      <button id="rot-right" type="button" title="右旋回（E）" aria-label="右旋回">右 ↻</button>
       <button id="form-line" type="button">横隊に（1）</button>
       <button id="form-column" type="button">縦隊に（2）</button>
       <button id="form-square" type="button">方陣に（3）</button>
       <button id="bn-form-line" type="button" style="display:none">大隊を横隊に</button>
       <button id="bn-form-column" type="button" style="display:none">大隊を縦隊に</button>
       <button id="bn-form-square" type="button" style="display:none">大隊を方陣に</button>
-      <button id="gapa-toggle" type="button">ゴーポー突撃（G）</button>
+      <button id="gapa-toggle" type="button">Gå på 突撃（G）</button>
       <button id="toggle-legend" type="button">地形</button>
       <button id="toggle-log" type="button">ログ</button>
       <button id="toggle-help" type="button">ヘルプ</button>
@@ -89,13 +95,13 @@
     <div class="title-block">
       <div class="title-main">FRAUSTADT <span class="title-year">1706</span></div>
       <div class="title-sub">Slaget vid Fraustadt</div>
-      <div class="title-jp">フラウシュタットの戦い ・ 戦術級 <span class="title-ver">0.27</span></div>
+      <div class="title-jp">フラウシュタットの戦い ・ 戦術級 <span class="title-ver">0.28</span></div>
     </div>
     <p>1706年2月13日（グレゴリオ暦）。大北方戦争の転機となった会戦。カール12世の信任厚いレーンスケルド将軍率いるスウェーデン軍（約9,400）は、シレジアのフラウシュタット東方で、シューレンブルク将軍のザクセン＝ロシア連合軍（約18,000〜20,000、砲32門）と対峙した。スウェーデン軍の両翼騎兵が連合軍の騎兵を打ち破って背後に回り込み、歩兵が正面から圧迫する両翼包囲——「近代のカンネー」——によって連合軍は壊滅した。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームで、『ナルヴァ 1700・戦術級』のエンジンを移植したものです。スウェーデン大隊は銃兵中隊とパイク中隊の混成、連合軍の第1線はザクセン歩兵（北翼側）とロシア歩兵（南翼側＝史実の連合軍左翼）が並び、前面には逆茂木の障害物線があります。スウェーデン軍に砲兵はありません。歩兵中隊は横隊／縦隊／方陣を切り替えられ、縦隊でも戦闘力半分で戦えます。地図は90度回転して表示しており、画面の上方向が史実の東（フラウシュタット方向）に当たります。スウェーデン軍は下（西）から上へ攻め上がります。隊形変更の号令は、スウェーデン軍がスウェーデン語、連合軍がポーランド語です。</p>
     <p><strong>目的</strong>：スウェーデン軍は両翼の騎兵で包囲し、連合軍を殲滅する。連合軍は陣地線を守り切り、包囲を防ぐ。連合軍の損害が蓄積すると「総崩れ」が始まり、兵は上端の街道へ殺到します。街道の出口から脱出できるのは1ターンに4ユニットまでで、スウェーデン軍に退路を断たれると脱出できなくなります。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
     <h3>指揮する軍</h3>
-    <label><img src="images/swedish-infantry.webp" alt="雪原を進むスウェーデン歩兵（青い軍装に黄色の折返し）"><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 数で劣る軍の中隊を操り、両翼騎兵の包囲と歩兵のゴーポーで倍の敵を殲滅する。砲兵はない</label>
+    <label><img src="images/swedish-infantry.webp" alt="雪原を進むスウェーデン歩兵（青い軍装に黄色の折返し）"><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 数で劣る軍の中隊を操り、両翼騎兵の包囲と歩兵の Gå på で倍の敵を殲滅する。砲兵はない</label>
     <label><img src="images/saxon-infantry.webp" alt="逆茂木の後ろで戦列を組むザクセン歩兵（白い軍装）"><input type="radio" name="side" value="allied"> ザクセン＝ロシア連合軍でプレイ — 白い軍装のザクセン兵と緑の軍装のロシア兵、32門の大砲と逆茂木の線で迎え撃つ。両翼の騎兵を失えば包囲される。戦線を保ち、退路を守れ</label>
     <h3>指揮範囲</h3>
     <label><input type="radio" name="cmdrange" value="narrow"> 狭め — 大隊長2／将軍4／総司令官6ヘックス。指揮が届きにくく、大隊長を前線近くに置く運用が重要になる</label>
@@ -116,9 +122,10 @@
       <label><input type="radio" name="volume" value="2"> 大</label>
     </p>
     <h3>キーボードショートカット</h3>
-    <p class="note">Q／E：旋回　F：隊形切替　1／2／3：横隊／縦隊／方陣　G：ゴーポー宣言　Space：フェイズ終了　N／Tab：次の未行動ユニット（Shiftで逆順）　Esc：選択解除　＋／－：拡大／縮小　0：全体表示　矢印キー：マップ移動　M：音オン／オフ　V：音量切替</p>
+    <p class="note">Q／E：旋回　F：隊形切替　1／2／3：横隊／縦隊／方陣　G：Gå på 宣言　Space：フェイズ終了　N／Tab：次の未行動ユニット（Shiftで逆順）　Esc：選択解除　＋／－：拡大／縮小　0：全体表示　矢印キー：マップ移動　M：音オン／オフ　V：音量切替</p>
     <button id="start-game" type="button">ゲーム開始</button>
     <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+    <p class="note"><a href="https://github.com/yuukiaoki/wargame-atelier/blob/main/games/fraustadt-1706-tactical/README.md" target="_blank" rel="noopener">README（典拠・設計ノート）</a></p>
   </div>
 </div>
 
@@ -130,9 +137,9 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261201-frau7"></script>
-<script src="js/sound.js?v=20261201-frau7"></script>
-<script src="js/snowfx.js?v=20261201-frau7"></script>
-<script src="js/game.js?v=20261201-frau7"></script>
+<script src="js/scenario.js?v=20261201-frau8"></script>
+<script src="js/sound.js?v=20261201-frau8"></script>
+<script src="js/snowfx.js?v=20261201-frau8"></script>
+<script src="js/game.js?v=20261201-frau8"></script>
 </body>
 </html>
