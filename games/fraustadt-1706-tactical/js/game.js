@@ -744,8 +744,10 @@ const aspectNote = aspect === "flank"? "": aspect === "rear"? "": "";
 log(`⚔ ${aspectNote}${sideLabel(attacker.side)}・${attacker.name}（戦力${aStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：攻-${aLoss === 99? "壊滅": aLoss} 守-${dLoss === 99? "壊滅": dLoss}${dRet? ` 守退却${dRet}`: ""}`);
 fxCombat(defender, die, attacker);
 applyLoss(defender, dLoss);
+fxDamage(defender, dLoss);
 if (defender.alive && dLoss >= 2) addDisorder(defender, 1); // 大損害で隊形が乱れる
 if (defender.alive && aspect === "rear" && dLoss >= 1) addDisorder(defender, 1);
+if (defender.alive && (dLoss >= 2 || (aspect === "rear" && dLoss >= 1))) fxWobble(defender);
 if (defender.alive && dRet && defender.rus && isInfantry(defender)) {
 // ロシア歩兵の粘り: 退却結果は退却せず、追加損害に変換される
 log(`　${defender.name} は退却を拒み、踏みとどまって損害を受けた。`);
@@ -754,6 +756,7 @@ dRet = 0;
 }
 if (defender.alive && dRet) retreat(defender, dRet, attacker);
 applyLoss(attacker, aLoss);
+fxDamage(attacker, aLoss);
 if (aspect === "rear" && dLoss >= 1 && defender.side === "allied" && defender.alive) {
 addShock(1, `${defender.name}が背面攻撃を受けた`);
 }
@@ -799,9 +802,11 @@ const effectDie = 1 + Math.floor(Math.random() * 6);
 const dLoss = (raw >= 2 && effectDie === 6)? 1: 0;
 const disorderOnly = dLoss === 0 && raw >= 1 && effectDie === 5;
 log(`🔫 ${sideLabel(attacker.side)}・${attacker.name} が斉射（射撃力${fStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}・効果${effectDie}：守-${dLoss}${dLoss? "＋隊形の乱れ": disorderOnly? "＋隊形の乱れのみ": ""}`);
-fxFire(defender, die);
+fxFire(attacker, defender, die);
 applyLoss(defender, dLoss);
-if (defender.alive && (dLoss || disorderOnly)) addDisorder(defender, 1);
+fxDamage(defender, dLoss);
+if (defender.alive && disorderOnly) fxFloat(defender, "乱れ", "#bcd8ff");
+if (defender.alive && (dLoss || disorderOnly)) { addDisorder(defender, 1); fxWobble(defender); }
 attacker.attacked = true;
 noteBreach();
 checkVictory();
@@ -848,7 +853,8 @@ const dLoss = Math.min(1, raw);
 log(`💥 ${sideLabel(attacker.side)}・${attacker.name} が砲撃（戦力${aStr}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：守-${dLoss}${raw >= 2? "＋隊形の乱れ": ""}`);
 fxCombat(defender, die, attacker);
 applyLoss(defender, dLoss);
-if (defender.alive && raw >= 2) addDisorder(defender, 1);
+fxDamage(defender, dLoss);
+if (defender.alive && raw >= 2) { addDisorder(defender, 1); fxWobble(defender); }
 attacker.attacked = true;
 noteBreach();
 checkVictory();
@@ -885,6 +891,7 @@ log(`🐎 ${sideLabel(attacker.side)}・${attacker.name} が Gå på 突撃を�
 if (attacker.side === state.player) sfx("gapa");
 attacker.attacked = true;
 attacker.disorderTurns = 2; // 反動: 隊形の乱れ
+fxWobble(attacker);
 // 1) 守備側の迎撃射撃（銃兵中隊のみ。背面からは撃てない、側面からは弱まる）
 if (aspect!== "rear" && defender.type === "mus") {
 const die = 1 + Math.floor(Math.random() * 6);
@@ -895,7 +902,7 @@ if (defender.quality === 2) loss += 1; // 精鋭の迎撃は的確
 loss = Math.max(0, loss);
 sfx("volley");
 log(`　迎撃射撃（ダイス${die}）：${attacker.name} は損害 ${loss} を受けながら接近を続ける。`);
-if (loss > 0) applyLoss(attacker, loss);
+if (loss > 0) { applyLoss(attacker, loss); fxDamage(attacker, loss); }
 if (!attacker.alive) { checkVictory(); return;}
 } else if (aspect === "rear") {
 log(`　背面からの突撃のため、${defender.name} は迎撃射撃ができない。`);
@@ -952,7 +959,8 @@ if (adj.aspect === "rear") dRet += 1;
 log(`⚔ ${sideLabel(attacker.side)}・${attacker.name}（戦力${aStr}${cohesion? "・結束+1": ""}）→ ${sideLabel(defender.side)}・${defender.name}（防御${dStr}）比${ratio.toFixed(1)}:1、ダイス${die}：攻-${aLoss === 99? "壊滅": aLoss} 守-${dLoss === 99? "壊滅": dLoss}${dRet? ` 守退却${dRet}`: ""}`);
 fxCombat(defender, die, attacker, true);
 applyLoss(defender, dLoss);
-if (defender.alive && dLoss >= 2) addDisorder(defender, 1);
+fxDamage(defender, dLoss);
+if (defender.alive && dLoss >= 2) { addDisorder(defender, 1); fxWobble(defender); }
 if (defender.alive && dRet && defender.rus && isInfantry(defender)) {
 // ロシア歩兵の粘り: 退却結果は退却せず、追加損害に変換される
 log(`　${defender.name} は退却を拒み、踏みとどまって損害を受けた。`);
@@ -961,6 +969,7 @@ dRet = 0;
 }
 if (defender.alive && dRet) retreat(defender, dRet, attacker);
 applyLoss(attacker, aLoss);
+fxDamage(attacker, aLoss);
 if (adj.aspect === "rear" && dLoss >= 1 && defender.side === "allied" && defender.alive) {
 addShock(1, `${defender.name}が背面攻撃を受けた`);
 }
@@ -2146,20 +2155,150 @@ function sfx(name, arg) {
 }
 // 戦闘演出の登録。音は攻撃の種類で振り分ける: 砲撃=大砲（cannon）、歩兵白兵=斉射＋歓声、
 // 騎兵=いななき＋雄叫び（戦列版と同じ割り当て）。
+// 0.30 ではアニメーションも登録する: 砲撃=砲口と着弾点の煙＋画面の微振動、
+// 白兵=攻撃ユニットの踏み込み＋接触点の閃光、銃撃=前面の煙の列＋着弾の小煙。
 function fxCombat(defender, die, attacker, silent) {
   const { x, y } = dcenter(defender.col, defender.row);
   combatFx.push({ x, y, die, t0: performance.now() });
+  if (attacker && attacker.type === "art") fxArtillery(attacker, defender);
+  else if (attacker) fxMelee(attacker, defender);
   if (silent) return;
   if (!attacker) sfx("combat");
   else if (attacker.type === "art") sfx("cannon");
   else if (attacker.type === "cav") sfx("meleeCav");
   else sfx("meleeInf");
 }
-// 射撃演出（斉射の音のみ）
-function fxFire(defender, die) {
+// 射撃演出（斉射の音＋銃煙）
+function fxFire(attacker, defender, die) {
   const { x, y } = dcenter(defender.col, defender.row);
   combatFx.push({ x, y, die, t0: performance.now() });
+  if (attacker) fxMusket(attacker, defender);
   sfx("volley");
+}
+
+// ---------- 戦闘アニメーション（0.30 追加。演出のみでルールには影響しない） ----------
+// 煙のパーティクルは控えめな数にし、上限を超えたら古いものから落とす
+// （AI の連続行動でも描画が詰まらないように）。
+const smokeFx = [];
+const clashFx = [];   // 白兵の接触点の小さな閃光
+const floatFx = [];   // 浮かぶ損害数・「乱れ」・「壊滅」
+const lungeFx = new Map();   // ユニットID → 踏み込み {dx, dy, t0}
+const wobbleFx = new Map();  // ユニットID → 混乱の震えを開始した時刻
+let shakeT0 = -1e9, shakeAmp = 0;
+const SMOKE_MAX = 110, FLOAT_MAX = 14;
+// 風の向き（表示座標）。粉雪・吹雪と同じで、既定表示では画面上（東）へ、
+// 反転時は画面下へ流れる。煙はこの風下へ流す。
+function windVec() { return flipped ? { x: -9, y: 24 } : { x: 9, y: -24 }; }
+function spawnSmoke(x, y, o) {
+  const w = windVec();
+  const wind = o.wind === undefined ? 1 : o.wind;
+  for (let i = 0; i < o.n; i++) {
+    if (smokeFx.length >= SMOKE_MAX) smokeFx.shift();
+    smokeFx.push({
+      x: x + (Math.random() - 0.5) * o.spread, y: y + (Math.random() - 0.5) * o.spread,
+      vx: (o.vx || 0) + w.x * wind + (Math.random() - 0.5) * 6,
+      vy: (o.vy || 0) + w.y * wind + (Math.random() - 0.5) * 6,
+      r0: o.r0, r1: o.r1, t0: performance.now() + Math.random() * 60,
+      dur: o.dur, shade: o.shade, alpha: o.alpha
+    });
+  }
+}
+// 砲撃: 砲口の白灰色の煙＋着弾点の煙・土煙＋画面の微振動
+function fxArtillery(attacker, defender) {
+  const a = dcenter(attacker.col, attacker.row);
+  const d = dcenter(defender.col, defender.row);
+  const dx = d.x - a.x, dy = d.y - a.y, len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  spawnSmoke(a.x + ux * HEX_SIZE * 0.55, a.y + uy * HEX_SIZE * 0.55,
+    { n: 6, shade: "smoke", r0: 3, r1: 13, dur: 620, vx: ux * 12, vy: uy * 12, spread: 5, alpha: 0.5 });
+  spawnSmoke(d.x, d.y, { n: 3, shade: "dirt", r0: 2.5, r1: 11, dur: 560, spread: 7, alpha: 0.45 });
+  spawnSmoke(d.x, d.y, { n: 2, shade: "smoke", r0: 2.5, r1: 10, dur: 560, spread: 7, alpha: 0.4 });
+  shakeT0 = performance.now(); shakeAmp = 3.2;
+}
+// 白兵: 攻撃ユニットの踏み込みと、接触点の小さな閃光
+function fxMelee(attacker, defender) {
+  const a = dcenter(attacker.col, attacker.row);
+  const d = dcenter(defender.col, defender.row);
+  const dx = d.x - a.x, dy = d.y - a.y, len = Math.hypot(dx, dy) || 1;
+  lungeFx.set(attacker.id, { dx: dx / len, dy: dy / len, t0: performance.now() });
+  if (clashFx.length >= 10) clashFx.shift();
+  clashFx.push({ x: (a.x + d.x) / 2, y: (a.y + d.y) / 2, t0: performance.now() });
+}
+// 銃撃: 射撃ユニットの前面に小さな煙の列、着弾側に小さな煙
+function fxMusket(attacker, defender) {
+  const a = dcenter(attacker.col, attacker.row);
+  const axis = -Math.PI / 3 * attacker.face - Math.PI / 6 + (flipped ? Math.PI : 0);
+  const fxv = Math.cos(axis), fyv = Math.sin(axis);
+  const pxv = -fyv, pyv = fxv;
+  for (let i = 0; i < 5; i++) {
+    const off = (i - 2) * (BAR_LEN / 5);
+    spawnSmoke(a.x + fxv * HEX_SIZE * 0.5 + pxv * off, a.y + fyv * HEX_SIZE * 0.5 + pyv * off,
+      { n: 1, shade: "smoke", r0: 1.8, r1: 7, dur: 430, vx: fxv * 10, vy: fyv * 10, spread: 2, alpha: 0.42, wind: 0.6 });
+  }
+  const d = dcenter(defender.col, defender.row);
+  spawnSmoke(d.x, d.y, { n: 2, shade: "smoke", r0: 1.5, r1: 5.5, dur: 350, spread: 6, alpha: 0.35, wind: 0.4 });
+}
+// 浮かぶ文字（損害数・「乱れ」・「壊滅」）
+function fxFloat(unit, text, color) {
+  const { x, y } = dcenter(unit.col, unit.row);
+  if (floatFx.length >= FLOAT_MAX) floatFx.shift();
+  floatFx.push({ x, y: y - HEX_SIZE * 0.9, text, color, t0: performance.now(), dur: 680 });
+}
+function fxDamage(unit, loss) {
+  if (loss >= 99) fxFloat(unit, "壊滅", "#ff9d8a");
+  else if (loss > 0) fxFloat(unit, "-" + loss, "#ffe9a8");
+}
+// 混乱の震え（バーが少し傾いて震える。drawUnit 側で角度に変える）
+function fxWobble(unit) { wobbleFx.set(unit.id, performance.now()); }
+function drawSmokeFx(ctx, now) {
+  for (const p of smokeFx) {
+    const age = now - p.t0;
+    if (age < 0 || age > p.dur) continue;
+    const t = age / p.dur, sec = age / 1000;
+    const r = p.r0 + (p.r1 - p.r0) * t;
+    const a = p.alpha * (1 - t) * Math.min(1, t * 7);
+    ctx.beginPath();
+    ctx.arc(p.x + p.vx * sec, p.y + p.vy * sec, r, 0, Math.PI * 2);
+    ctx.fillStyle = p.shade === "dirt" ? `rgba(146,124,96,${a})` : `rgba(233,231,225,${a})`;
+    ctx.fill();
+  }
+}
+function drawClashFx(ctx, now) {
+  for (const c of clashFx) {
+    const age = now - c.t0;
+    if (age < 0 || age > 280) continue;
+    const t = age / 280;
+    ctx.save();
+    ctx.strokeStyle = `rgba(255,224,130,${0.9 * (1 - t)})`;
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 5; i++) {
+      const ang = i * (Math.PI * 2 / 5) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(c.x + Math.cos(ang) * (3 + t * 3), c.y + Math.sin(ang) * (3 + t * 3));
+      ctx.lineTo(c.x + Math.cos(ang) * (7 + t * 8), c.y + Math.sin(ang) * (7 + t * 8));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawFloatFx(ctx, now) {
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 13px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+  for (const f of floatFx) {
+    const age = now - f.t0;
+    if (age < 0 || age > f.dur) continue;
+    const t = age / f.dur;
+    const yy = f.y - t * 20;
+    ctx.globalAlpha = t > 0.6 ? Math.max(0, 1 - (t - 0.6) / 0.4) : 1;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(30,28,24,0.75)";
+    ctx.strokeText(f.text, f.x, yy);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, yy);
+  }
+  ctx.restore();
 }
 function hash2(c, r, k) {
   let n = (c * 374761393 + r * 668265263 + (k || 0) * 1442695041) >>> 0;
@@ -2612,7 +2751,16 @@ function drawUnit(ctx, u, now) {
     rp = { x: ctr.x, y: ctr.y };
     renderPos.set(u.id, rp);
   }
-  const x = rp.x, y = rp.y;
+  let x = rp.x, y = rp.y;
+  // 白兵の踏み込み（0.30）: 攻撃したユニットが相手の方向へ少し寄って戻る
+  const lg = lungeFx.get(u.id);
+  if (lg) {
+    const la = (now - lg.t0) / 450;
+    if (la >= 0 && la <= 1) {
+      const s = Math.sin(la * Math.PI) * HEX_SIZE * 0.36;
+      x += lg.dx * s; y += lg.dy * s;
+    }
+  }
   const done = state.phase === state.player && u.side === state.player && u.attacked;
   const axis = -Math.PI / 3 * u.face - Math.PI / 6 + (flipped ? Math.PI : 0); // 正面の軸（頂点方向。反転時は表示に合わせて180°回す）
   const column = isInfantry(u) && u.form === "column";
@@ -2620,7 +2768,14 @@ function drawUnit(ctx, u, now) {
   // 方陣は棒ではなく四角形で描く（回転なし・一辺30pxの正方形）
   const square = isInfantry(u) && u.form === "square";
   const shapeW = square ? 30 : BAR_LEN, shapeH = square ? 30 : BAR_TH;
-  const shapeAng = square ? 0 : barAng;
+  // 混乱の震え（0.30）: 混乱が発生した直後の約0.6秒だけ、バーを小さく傾けて震わせる
+  let wob = 0;
+  const wt0 = wobbleFx.get(u.id);
+  if (wt0 !== undefined) {
+    const wa = (now - wt0) / 600;
+    if (wa >= 0 && wa <= 1) wob = Math.sin(wa * Math.PI * 3) * 0.055 * (1 - wa);
+  }
+  const shapeAng = (square ? 0 : barAng) + wob;
   const bCos = Math.cos(barAng), bSin = Math.sin(barAng);
   ctx.save();
   ctx.globalAlpha = done ? 0.55 : 1;
@@ -2944,6 +3099,17 @@ function updateFx(dt, now) {
   for (let i = combatFx.length - 1; i >= 0; i--) {
     if (now - combatFx[i].t0 > 1450) combatFx.splice(i, 1);
   }
+  for (let i = smokeFx.length - 1; i >= 0; i--) {
+    if (now - smokeFx[i].t0 > smokeFx[i].dur + 80) smokeFx.splice(i, 1);
+  }
+  for (let i = clashFx.length - 1; i >= 0; i--) {
+    if (now - clashFx[i].t0 > 300) clashFx.splice(i, 1);
+  }
+  for (let i = floatFx.length - 1; i >= 0; i--) {
+    if (now - floatFx[i].t0 > floatFx[i].dur + 40) floatFx.splice(i, 1);
+  }
+  for (const [id, t0] of wobbleFx) if (now - t0 > 650) wobbleFx.delete(id);
+  for (const [id, l] of lungeFx) if (now - l.t0 > 500) lungeFx.delete(id);
   const storm = isBlizzard() && state.phase !== "over";
   if (storm) updateSnow(dt, canvas.width, canvas.height, now);
   sfx("syncSnow", storm);
@@ -2969,6 +3135,12 @@ function draw(now) {
   // ワールド描画（地形・ハイライト・ラベル・ユニット・演出）はビュー変換を通す
   ctx.save();
   ctx.setTransform(view.k, 0, 0, view.k, view.tx, view.ty);
+  // 砲撃時の画面の微振動（0.30。演出のみ）
+  const shAge = now - shakeT0;
+  if (shAge >= 0 && shAge < 380) {
+    const sd = 1 - shAge / 380;
+    ctx.translate(Math.sin(shAge * 0.09) * shakeAmp * sd, Math.cos(shAge * 0.113) * shakeAmp * 0.7 * sd);
+  }
   for (let r = 0; r < SCENARIO.rows; r++) {
     for (let c = 0; c < SCENARIO.cols; c++) {
       const { x, y } = dcenter(c, r);
@@ -3113,7 +3285,10 @@ function draw(now) {
     if (!onMap(u)) continue;
     drawUnit(ctx, u, now);
   }
+  drawSmokeFx(ctx, now);
   drawCombatFx(ctx, now);
+  drawClashFx(ctx, now);
+  drawFloatFx(ctx, now);
   drawSelectionLabel(ctx);
   ctx.restore();
   // 枠と吹雪は画面座標で描く（ズームに追随しない）
