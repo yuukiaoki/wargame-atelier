@@ -300,6 +300,7 @@ flipped = state.player === TOP_SIDE; // 指揮する軍に応じた視点（0.11
 renderPos.clear();
 combatFx.length = 0;
 updateCompass();
+placeCompass();
 state.units = SCENARIO.units.map((u, i) => ({
 ...u, id: "u" + i, mp: baseMp(u), maxStr: u.str, alive: true, escaped: false,
 moved: false, attacked: false, mpLeft: baseMp(u), disorderTurns: 0, chargeDist: 0,
@@ -1768,15 +1769,34 @@ function dcenter(col, row) {
   const p = center(col, row);
   return flipped ? { x: worldW() - p.x, y: worldH() - p.y } : p;
 }
-// 方位表示（マップ右上）の文言を現在の表示向きに合わせる。
-// 本作の既定表示は 上=東・右=南・下=西・左=北。反転時はその逆になる。
+// 方位表示（北矢印）の向きを現在の表示向きに合わせる。
+// 本作の既定表示は 上=東・右=南・下=西・左=北（北は画面左）。
+// 反転時は 上=西・右=北・下=東・左=南（北は画面右）。
+// 北矢印（先端に N）は常に画面上の実際の北を指すよう回転させる
 function updateCompass() {
   const dirs = flipped ? ["西", "北", "東", "南"] : ["東", "南", "西", "北"];
-  const ids = ["cmp-up", "cmp-right", "cmp-down", "cmp-left"];
-  for (let i = 0; i < 4; i++) {
-    const el = document.getElementById(ids[i]);
-    if (el) el.textContent = dirs[i];
-  }
+  const deg = [0, 90, 180, 270][dirs.indexOf("北")];
+  const arrow = document.getElementById("compass-arrow");
+  if (arrow) arrow.style.transform = `rotate(${deg}deg)`;
+}
+// 方位表示の位置をキャンバス（マップ本体）の表示矩形の内側右上に
+// 合わせる。回転してもマップの外へはみ出さないよう、中心をキャンバス
+// の右上隅から内側へ（矢印の外接半径＋余白）だけ離して置く
+function placeCompass() {
+  const compass = document.getElementById("compass");
+  const area = document.getElementById("map-area");
+  const canvas = document.getElementById("map");
+  if (!compass || !area || !canvas || !canvas.getBoundingClientRect) return;
+  const a = area.getBoundingClientRect();
+  const c = canvas.getBoundingClientRect();
+  if (!c.width) return;
+  const w = compass.offsetWidth || 36;
+  const h = compass.offsetHeight || 65;
+  const r = Math.ceil(Math.max(w, h) / 2);
+  const cx = c.left - a.left + c.width - 8 - r;
+  const cy = c.top - a.top + 8 + r;
+  compass.style.left = Math.round(cx - w / 2) + "px";
+  compass.style.top = Math.round(cy - h / 2) + "px";
 }
 function clampView() {
   const canvas = document.getElementById("map");
@@ -1960,6 +1980,7 @@ function syncSideArea() {
     return el && !el.classList.contains("hidden-panel");
   });
   area.classList.toggle("side-empty", !anyOpen);
+  placeCompass();
 }
 function setPanelVisible(id, vis) {
   const el = document.getElementById(id);
@@ -2959,6 +2980,22 @@ function draw(now) {
     }
   }
   drawRoads(ctx);
+  // 行動済みユニットのヘクスを薄く暗くする（地形・道路の後、ハイライト
+  // 類より前に描くので、ハイライトとユニット自体の見た目は損なわない。
+  // 「行動済み」の定義は drawUnit の done と同じ＝自軍フェイズで攻撃済み）
+  if (state.phase === state.player) {
+    ctx.fillStyle = "rgba(40,43,50,0.27)";
+    const doneHexes = new Set();
+    for (const u of state.units) {
+      if (!onMap(u) || u.side !== state.player || !u.attacked) continue;
+      const k = key(u.col, u.row);
+      if (doneHexes.has(k)) continue;
+      doneHexes.add(k);
+      const { x, y } = dcenter(u.col, u.row);
+      hexPath(ctx, x, y, HEX_SIZE - 1);
+      ctx.fill();
+    }
+  }
   // 選択中ユニットの正面（正面ペア＋射程内の正面の扇形）
   if (state.selected && state.phase === state.player && onMap(state.selected)) {
     const u = state.selected;
@@ -3118,6 +3155,8 @@ document.getElementById("zoom-in").addEventListener("click", zoomInView);
 document.getElementById("zoom-out").addEventListener("click", zoomOutView);
 document.getElementById("zoom-fit").addEventListener("click", () => { sfx("tap"); resetView(); });
 document.getElementById("end-phase").addEventListener("click", endPhase);
+window.addEventListener("resize", placeCompass);
+placeCompass();
 document.getElementById("rot-left").addEventListener("click", () => rotateSelected(1));
 document.getElementById("rot-right").addEventListener("click", () => rotateSelected(-1));
 document.getElementById("gapa-toggle").addEventListener("click", toggleGapa);

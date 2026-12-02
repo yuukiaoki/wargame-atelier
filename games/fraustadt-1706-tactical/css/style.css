@@ -194,34 +194,45 @@ button#sound-toggle, button#volume-btn {
 }
 #zoom-float button#zoom-fit { font-size: 12px; }
 /* 0.27：フェイズ終了ボタンもズームボタン群の下に同じ半透明スタイルで置く */
-/* 0.28：フェイズ終了ボタンに文言を戻したため、幅は自動・小さめの字にする */
-#zoom-float button#end-phase { width: auto; padding: 0 12px; font-size: 13px; }
-/* 方位表示：マップ右上に半透明で置き、現在の表示向きでの方位を示す。
+/* 0.29：ナルヴァ 0.116 と同じく、0.28 で文言を戻したボタンは大きくなって
+   誤タップが増えたため、ボタンは記号のみの元の大きさ（46px 四方）に
+   戻し、文言はボタンの下に半透明の透け文字ラベルとして表示する。
+   ラベルはタップ対象にしない */
+#end-phase-label {
+  width: 46px;
+  margin-top: -3px;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: rgba(255, 252, 240, 0.6);
+  text-shadow: 0 1px 3px rgba(20, 30, 45, 0.85), 0 0 6px rgba(20, 30, 45, 0.5);
+  pointer-events: none;
+  user-select: none;
+}
+/* 方位表示：古典的な北矢印の記号（自作 SVG）を半透明で重ねる。位置は
+   game.js の placeCompass() がキャンバス（マップ本体）の表示矩形の
+   内側右上に合わせて決める（#map-area の右端基準だと、エリアが
+   キャンバスより幅広い場合にマップの外の余白へ出てしまうため）。
+   矢印は updateCompass() が表示向きに連動して回転させる。
    操作の邪魔をしないよう pointer-events は無効にする */
 #compass {
   position: absolute;
   top: 8px;
-  right: 8px;
+  left: 8px;
   z-index: 5;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: rgba(29, 78, 137, 0.38);
-  border: 1px solid rgba(255, 248, 234, 0.5);
-  color: #fff8ea;
+  width: 36px;
+  height: 65px;
+  opacity: 0.8;
   pointer-events: none;
 }
-#compass .cmp {
-  position: absolute;
-  font-size: 11px;
-  font-weight: bold;
-  line-height: 1;
-  text-shadow: 0 1px 2px rgba(20, 30, 45, 0.65);
+#compass-arrow {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  transition: transform 0.3s ease;
 }
-#compass .cmp-up { top: 3px; left: 50%; transform: translateX(-50%); }
-#compass .cmp-down { bottom: 3px; left: 50%; transform: translateX(-50%); }
-#compass .cmp-left { left: 4px; top: 50%; transform: translateY(-50%); }
-#compass .cmp-right { right: 4px; top: 50%; transform: translateY(-50%); }
 
 /* サイドパネル（ユニット情報／地形／ログ／ヘルプ）。マップ右側の
    サイドエリア内に置き、同時に開くのは1つだけ */
