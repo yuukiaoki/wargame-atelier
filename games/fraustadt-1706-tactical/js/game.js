@@ -2642,13 +2642,97 @@ function commanderLabel(u) {
   return u.name;
 }
 
-// ---------- ユニット図形（棒） ----------
-// 隊形は棒の向きそのもので示す: 横隊＝正面と直交する横棒、縦隊＝正面に沿う
-// 縦棒。「横」「縦」の文字による区別表示は置かない。棒はヘックス内に収まる
-// 長さとし、戦力数字は棒に重ならない専用バッジ（ヘックス右下）で常に読める
-// ようにする。
+// ---------- ユニット図形（棒／玉の集合） ----------
+// 隊形は図形の向きそのもので示す: 横隊＝正面と直交する横長、縦隊＝正面に
+// 沿う縦長。「横」「縦」の文字による区別表示は置かない。図形はヘックス内に
+// 収まる大きさとし、戦力数字は図形に重ならない専用バッジ（ヘックス右下）で
+// 常に読めるようにする。
+// 0.31: 歩兵・騎兵は棒をやめ、軍の色の小さな円（玉）の集合で描く。砲兵・
+// 指揮官・将軍は従来どおり棒＋アイコン／文字のまま。
 const BAR_LEN = 40, BAR_TH = 13;
 const TYPE_GLYPH = { mus: "銃", pike: "パイク", cav: "騎", art: "砲", cmd: "長", gen: "将" };
+// ---------- 玉の集合（0.31） ----------
+// 隊形は玉の並びで示す: 横隊＝横に広く4列（この時代の歩兵の列数）、縦隊＝
+// 正面方向に深い集合、方陣＝中空の四角。騎兵は3列で玉をやや大きめにする。
+// 玉には左上のハイライトと下側の陰でごく薄い陰影をつける。スマホの描画
+// 負荷を抑えるため、玉の集合は国×並びごとにオフスクリーンへ事前描画
+// （スプライト化）し、毎フレームは drawImage で貼る。1ユニットの玉数は
+// 歩兵40・方陣28・騎兵24。玉の色は棒時代の国別の色分け（スウェーデン=青、
+// ロシア=緑、ザクセン=赤）を引き継ぐ。
+const BALL_SS = 2; // スプライトの解像度倍率（ズーム時の粗さ防止）
+const ballSpriteCache = {};
+function ballPalette(u) {
+  if (u.side === "sweden") return { base: "#26548f", dark: "#16345c", key: "swe" };
+  if (u.nation === "rus") return { base: "#2f5c3a", dark: "#1d3a24", key: "rus" };
+  return { base: "#8f231a", dark: "#571209", key: "sax" };
+}
+// 玉の並び（ローカル座標。x は従来の棒の長軸方向、原点はユニット中心）。
+// 横隊と縦隊は同じ格子で、回転角（shapeAng）の違いで意味が変わる:
+// 横隊は格子の長辺が正面と直交し、縦隊は長辺が正面方向に沿う。
+// 戻り値: {w, h（玉の外接寸法）, pts: [[x, y, r], ...]}
+function ballLayout(u) {
+  const pts = [];
+  if (u.type === "cav") {
+    const sp = 4.8, r = 2.4;
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 8; i++)
+      pts.push([(i - 3.5) * sp, (j - 1) * sp, r]);
+    return { w: 7 * sp + r * 2, h: 2 * sp + r * 2, pts };
+  }
+  const sp = 4.2, r = 2.05;
+  if (u.form === "square") {
+    const n = 8, span = (n - 1) * sp;
+    for (let i = 0; i < n; i++) {
+      pts.push([-span / 2 + i * sp, -span / 2, r], [-span / 2 + i * sp, span / 2, r]);
+      if (i > 0 && i < n - 1) pts.push([-span / 2, -span / 2 + i * sp, r], [span / 2, -span / 2 + i * sp, r]);
+    }
+    const s = span + r * 2;
+    return { w: s, h: s, pts };
+  }
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 10; i++)
+    pts.push([(i - 4.5) * sp, (j - 1.5) * sp, r]);
+  return { w: 9 * sp + r * 2, h: 3 * sp + r * 2, pts };
+}
+function ballSprite(u) {
+  const pal = ballPalette(u);
+  const kind = u.type === "cav" ? "cav" : (u.form === "square" ? "square" : "grid");
+  const key = pal.key + "|" + kind;
+  let spr = ballSpriteCache[key];
+  if (spr) return spr;
+  const lay = ballLayout(u);
+  const pad = 2;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil((lay.w + pad * 2) * BALL_SS);
+  cv.height = Math.ceil((lay.h + pad * 2) * BALL_SS);
+  const c = cv.getContext("2d");
+  c.scale(BALL_SS, BALL_SS);
+  c.translate(pad + lay.w / 2, pad + lay.h / 2);
+  for (const pt of lay.pts) {
+    const px = pt[0], py = pt[1], r = pt[2];
+    c.save();
+    c.beginPath();
+    c.arc(px, py, r, 0, Math.PI * 2);
+    c.clip();
+    c.fillStyle = pal.base;
+    c.fillRect(px - r, py - r, r * 2, r * 2);
+    c.fillStyle = pal.dark; // 下側の陰
+    c.beginPath();
+    c.ellipse(px, py + r * 0.95, r * 1.05, r * 0.75, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "rgba(255,255,255,0.5)"; // 左上のハイライト
+    c.beginPath();
+    c.ellipse(px - r * 0.34, py - r * 0.38, r * 0.42, r * 0.3, -0.6, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+    c.beginPath();
+    c.arc(px, py, r, 0, Math.PI * 2);
+    c.strokeStyle = "rgba(15,15,12,0.3)";
+    c.lineWidth = 0.5;
+    c.stroke();
+  }
+  spr = { cv, w: lay.w + pad * 2, h: lay.h + pad * 2, fw: lay.w, fh: lay.h };
+  ballSpriteCache[key] = spr;
+  return spr;
+}
 // ---------- 兵種アイコン（シルエット） ----------
 // 銃兵・パイク・騎兵・砲兵は文字ではなく描画アイコンで示す。座標系はユニット
 // の正面（facing の軸）方向を +x とするローカル座標で、アイコンは正面を向く。
@@ -2765,10 +2849,12 @@ function drawUnit(ctx, u, now) {
   const axis = -Math.PI / 3 * u.face - Math.PI / 6 + (flipped ? Math.PI : 0); // 正面の軸（頂点方向。反転時は表示に合わせて180°回す）
   const column = isInfantry(u) && u.form === "column";
   const barAng = column ? axis : axis + Math.PI / 2;
-  // 方陣は棒ではなく四角形で描く（回転なし・一辺30pxの正方形）
+  // 方陣は回転なしで描く（棒時代は一辺30pxの正方形、0.31 からは玉の中空の四角）
   const square = isInfantry(u) && u.form === "square";
-  const shapeW = square ? 30 : BAR_LEN, shapeH = square ? 30 : BAR_TH;
-  // 混乱の震え（0.30）: 混乱が発生した直後の約0.6秒だけ、バーを小さく傾けて震わせる
+  // 歩兵・騎兵は玉の集合、砲兵・指揮官・将軍は従来の棒で描く
+  const spr = (u.type === "mus" || u.type === "pike" || u.type === "cav") ? ballSprite(u) : null;
+  const shapeW = spr ? spr.fw : (square ? 30 : BAR_LEN), shapeH = spr ? spr.fh : (square ? 30 : BAR_TH);
+  // 混乱の震え（0.30）: 混乱が発生した直後の約0.6秒だけ、図形を小さく傾けて震わせる（0.31 からは玉の集合にも効く）
   let wob = 0;
   const wt0 = wobbleFx.get(u.id);
   if (wt0 !== undefined) {
@@ -2787,7 +2873,14 @@ function drawUnit(ctx, u, now) {
   ctx.fillStyle = "rgba(30,35,45,0.3)";
   ctx.fill();
   ctx.restore();
-  // 棒本体（方陣は四角形）
+  // 本体: 歩兵・騎兵は玉の集合（スプライト）、それ以外は棒（方陣は四角形）
+  if (spr) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(shapeAng);
+    ctx.drawImage(spr.cv, -spr.w / 2, -spr.h / 2, spr.w, spr.h);
+    ctx.restore();
+  } else {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(shapeAng);
@@ -2809,7 +2902,8 @@ function drawUnit(ctx, u, now) {
     ctx.stroke();
   }
   ctx.restore();
-  // 選択パルス（棒の外形に沿わせる）
+  }
+  // 選択パルス（図形の外形に沿わせる）
   if (state.selected === u) {
     const pad = 3 + Math.sin(now / 220) * 0.8;
     ctx.save();
@@ -2835,7 +2929,7 @@ function drawUnit(ctx, u, now) {
     ctx.stroke();
     drawFlagCloth(ctx, x + 1.2, y - 25, 17, 11, spec, u.nation || u.side);
   } else {
-    const fx = square ? x - 12 : x - bCos * (BAR_LEN / 2 + 3), fy = square ? y - 12 : y - bSin * (BAR_LEN / 2 + 3);
+    const fx = square ? x - 12 : x - bCos * (shapeW / 2 + 3), fy = square ? y - 12 : y - bSin * (shapeW / 2 + 3);
     ctx.strokeStyle = "#3a2c18";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -2871,7 +2965,7 @@ function drawUnit(ctx, u, now) {
   // 方陣は全方向が正面のため楔は付けない
   if (!square) {
     const ca = Math.cos(axis), sa = Math.sin(axis);
-    const off = column ? BAR_LEN / 2 + 8 : BAR_TH / 2 + 8;
+    const off = (column ? shapeW : shapeH) / 2 + 8;
     const tipX = x + ca * (off + 6), tipY = y + sa * (off + 6);
     const bx = x + ca * (off - 4), by = y + sa * (off - 4);
     const px = -sa, py = ca;
@@ -2886,7 +2980,7 @@ function drawUnit(ctx, u, now) {
     ctx.lineWidth = 1.1;
     ctx.stroke();
   }
-  // 隊形の乱れ（棒の下端の帯）
+  // 隊形の乱れ（図形の下端の帯）
   if ((u.disorderTurns || 0) > 0) {
     ctx.save();
     ctx.translate(x, y);
@@ -2896,7 +2990,7 @@ function drawUnit(ctx, u, now) {
     ctx.fill();
     ctx.restore();
   }
-  // ステップロス（棒を暗く沈ませる）
+  // ステップロス（図形を暗く沈ませる）
   if (u.str < u.maxStr) {
     const severity = 1 - u.str / u.maxStr;
     ctx.save();
