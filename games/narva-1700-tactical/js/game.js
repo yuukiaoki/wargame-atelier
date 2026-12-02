@@ -3139,9 +3139,15 @@ function drawUnit(ctx, u, now) {
   ctx.restore();
 }
 
-// ---------- 選択中ユニットの盤面ラベル（透け表示） ----------
-// ユニットを選択すると、その中隊名と所属大隊名をユニット付近に半透明の
-// ラベルで重ねる。ビュー変換の中で描くためズームに追随し、選択を外すと消える。
+// ---------- 選択中ユニットの盤面ラベル（引き出し線つき・透け表示） ----------
+// ユニットを選択すると、その中隊名と所属大隊名を、ユニットから少し
+// 離れた位置に半透明のラベルで示し、ユニットとラベルを「斜め＋水平」の
+// 引き出し線で結ぶ（地図の注記ラベルの様式）。従来はユニットの真上に
+// 重ねていたため、攻撃時に戦闘アニメーション（煙・閃光・損害数）が
+// ラベルに隠れて見づらいという実機フィードバックを受けて 0.120 で変更。
+// 離れる分、文字は少し大きくし、背景・文字とも少し透明にして盤面が
+// うっすら透けるようにした。ビュー変換の中で描くためズームに追随し、
+// 選択を外すと消える。
 function drawSelectionLabel(ctx) {
   const u = state.selected;
   if (!u || !onMap(u)) return;
@@ -3154,29 +3160,77 @@ function drawSelectionLabel(ctx) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   let w = 0;
-  ctx.font = "bold 11px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+  ctx.font = "bold 13px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
   w = Math.max(w, ctx.measureText(lines[0]).width || 0);
   if (lines[1]) {
-    ctx.font = "9.5px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+    ctx.font = "11px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
     w = Math.max(w, ctx.measureText(lines[1]).width || 0);
   }
-  if (!(w > 0)) w = 60; // 計測できない環境向けの保険
-  const bw = w + 16, bh = lines.length > 1 ? 32 : 21;
-  let by = y - HEX_SIZE - bh - 3;
-  if (by < 8) by = y + HEX_SIZE + 3; // 盤面上端では下側に出す
-  roundRectPath(ctx, x - bw / 2, by, bw, bh, 5);
-  ctx.fillStyle = "rgba(22,27,36,0.78)";
+  if (!(w > 0)) w = 76; // 計測できない環境向けの保険
+  const bw = w + 22, bh = lines.length > 1 ? 40 : 26;
+  // いま見えている範囲（ワールド座標）。取れない環境では盤面全体で代用
+  let visL = 0, visT = 0, visR = worldW(), visB = worldH();
+  const cv = document.getElementById("map");
+  if (cv && view.k > 0) {
+    visL = -view.tx / view.k;
+    visT = -view.ty / view.k;
+    visR = (cv.width - view.tx) / view.k;
+    visB = (cv.height - view.ty) / view.k;
+  }
+  // 左右の向き：戦闘アニメーションの最中は、対象（防御側）の反対側へ
+  // 出して演出と重ならないようにする。それ以外は盤面の中央より右の
+  // ユニットは左側、左のユニットは右側へ出す（盤面端では反対側へ回す）
+  let sx = x > (visL + visR) / 2 ? -1 : 1;
+  for (let i = combatFx.length - 1; i >= 0; i--) {
+    if (performance.now() - combatFx[i].t0 <= 1400) {
+      sx = combatFx[i].x >= x ? -1 : 1;
+      break;
+    }
+  }
+  let sy = -1; // 上下は上側を基本とする
+  // 引き出し線の幾何：ユニットの斜めの縁を起点に、斜めへ伸ばして
+  // 水平に折れ、ラベルの脇（縦中央）へつなぐ
+  const geom = (gsx, gsy) => {
+    const sxp = x + gsx * 16, syp = y + gsy * 10; // 線の起点（ユニットの縁）
+    const ex = sxp + gsx * 18, ey = syp + gsy * 18; // 折れ点
+    const bx = gsx > 0 ? ex + 14 : ex - 14 - bw; // ラベルの左端
+    const by = ey - bh / 2; // ラベルの上端（折れ点の高さに縦中央を合わせる）
+    return { sxp, syp, ex, ey, bx, by };
+  };
+  let g = geom(sx, sy);
+  if (g.by < visT + 6) { sy = 1; g = geom(sx, sy); } // 上端では下側に出す
+  if (g.by + bh > visB - 6 && sy > 0) { sy = -1; g = geom(sx, sy); }
+  if (g.bx < visL + 6 || g.bx + bw > visR - 6) { // 左右の端では反対側へ回す
+    sx = -sx;
+    g = geom(sx, sy);
+  }
+  // 引き出し線（斜め＋水平）と起点の丸
+  ctx.beginPath();
+  ctx.moveTo(g.sxp, g.syp);
+  ctx.lineTo(g.ex, g.ey);
+  ctx.lineTo(sx > 0 ? g.bx : g.bx + bw, g.ey);
+  ctx.strokeStyle = "rgba(28,32,42,0.55)";
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(g.sxp, g.syp, 1.9, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(28,32,42,0.6)";
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,248,234,0.5)";
+  // ラベル本体（従来より少し透明にし、盤面がうっすら透けるように）
+  roundRectPath(ctx, g.bx, g.by, bw, bh, 6);
+  ctx.fillStyle = "rgba(22,27,36,0.60)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,248,234,0.38)";
   ctx.lineWidth = 0.8;
   ctx.stroke();
-  ctx.fillStyle = "rgba(255,252,240,0.96)";
-  ctx.font = "bold 11px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
-  ctx.fillText(lines[0], x, by + (lines.length > 1 ? 10 : bh / 2 + 0.5));
+  const cxT = g.bx + bw / 2;
+  ctx.fillStyle = "rgba(255,252,240,0.94)";
+  ctx.font = "bold 13px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+  ctx.fillText(lines[0], cxT, g.by + (lines.length > 1 ? 13 : bh / 2 + 0.5));
   if (lines[1]) {
-    ctx.font = "9.5px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
-    ctx.fillStyle = "rgba(255,252,240,0.82)";
-    ctx.fillText(lines[1], x, by + 23);
+    ctx.font = "11px 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif";
+    ctx.fillStyle = "rgba(255,252,240,0.80)";
+    ctx.fillText(lines[1], cxT, g.by + 30);
   }
   ctx.restore();
 }
