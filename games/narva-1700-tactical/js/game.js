@@ -3008,7 +3008,7 @@ function drawUnit(ctx, u, now) {
       x += lg.dx * s; y += lg.dy * s;
     }
   }
-  const done = state.phase === state.player && u.side === state.player && u.attacked;
+  const done = state.phase === state.player && u.side === state.player && (u.attacked || (u.moved && u.mpLeft <= 0));
   const axis = -Math.PI / 3 * u.face - Math.PI / 6 + (flipped ? Math.PI : 0); // 正面の軸（頂点方向。反転時は表示に合わせて180°回す）
   const column = isInfantry(u) && u.form === "column";
   const barAng = column ? axis : axis + Math.PI / 2;
@@ -3467,12 +3467,13 @@ function draw(now) {
   drawRoads(ctx);
   // 行動済みユニットのヘクスを薄く暗くする（地形・道路の後、ハイライト
   // 類より前に描くので、ハイライトとユニット自体の見た目は損なわない。
-  // 「行動済み」の定義は drawUnit の done と同じ＝自軍フェイズで攻撃済み）
+  // 「行動済み」の定義は drawUnit の done と同じ＝自軍フェイズで、攻撃済み
+  // か、移動力を使い切った（隊形変更で使い切った場合を含む）自軍ユニット）
   if (state.phase === state.player) {
     ctx.fillStyle = "rgba(40,43,50,0.27)";
     const doneHexes = new Set();
     for (const u of state.units) {
-      if (!onMap(u) || u.side !== state.player || !u.attacked) continue;
+      if (!onMap(u) || u.side !== state.player || !(u.attacked || (u.moved && u.mpLeft <= 0))) continue;
       const k = key(u.col, u.row);
       if (doneHexes.has(k)) continue;
       doneHexes.add(k);
