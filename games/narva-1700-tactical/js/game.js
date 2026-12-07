@@ -2356,6 +2356,7 @@ const floatFx = [];   // 浮かぶ損害数・「乱れ」・「壊滅」
 const lungeFx = new Map();   // ユニットID → 踏み込み {dx, dy, t0}
 const wobbleFx = new Map();  // ユニットID → 混乱の震えを開始した時刻
 let shakeT0 = -1e9, shakeAmp = 0;
+let bnGlowSelId = null, bnGlowT0 = 0;  // 大隊ハイライトの「咲く」入りの起点（選択中ユニットのIDと選択時刻）
 const SMOKE_MAX = 110, FLOAT_MAX = 14;
 // 風の向き（表示座標）。粉雪・吹雪と同じで、既定表示では画面上（東）へ、
 // 反転時は画面下へ流れる。煙はこの風下へ流す。
@@ -3250,7 +3251,8 @@ function drawUnit(ctx, u, now) {
 // ラベルに隠れて見づらいという実機フィードバックを受けて 0.120 で変更。
 // 離れる分、文字は少し大きくし、背景・文字とも少し透明にして盤面が
 // うっすら透けるようにした。ビュー変換の中で描くためズームに追随し、
-// 選択を外すと消える。
+// 選択を外すと消える。0.22 では引き出し線を長くしてラベルをさらに
+// 離した（横隊で並んだ隣のユニットに当たらないようにするため）。
 function drawSelectionLabel(ctx) {
   const u = state.selected;
   if (!u || !onMap(u)) return;
@@ -3292,11 +3294,15 @@ function drawSelectionLabel(ctx) {
   }
   let sy = -1; // 上下は上側を基本とする
   // 引き出し線の幾何：ユニットの斜めの縁を起点に、斜めへ伸ばして
-  // 水平に折れ、ラベルの脇（縦中央）へつなぐ
+  // 水平に折れ、ラベルの脇（縦中央）へつなぐ。0.22 では実機フィード
+  // バックを受けて各区間を長くし、ラベルをユニットからさらに離した
+  // （ラベルの近い側の端まで横 約48→72、縦の中心まで 約28→44）。
+  // 横隊で横に並んだときに、隣のユニットのカウンターや旗へラベルが
+  // 重ならないようにするため
   const geom = (gsx, gsy) => {
-    const sxp = x + gsx * 16, syp = y + gsy * 10; // 線の起点（ユニットの縁）
-    const ex = sxp + gsx * 18, ey = syp + gsy * 18; // 折れ点
-    const bx = gsx > 0 ? ex + 14 : ex - 14 - bw; // ラベルの左端
+    const sxp = x + gsx * 18, syp = y + gsy * 12; // 線の起点（ユニットの縁）
+    const ex = sxp + gsx * 32, ey = syp + gsy * 32; // 折れ点
+    const bx = gsx > 0 ? ex + 22 : ex - 22 - bw; // ラベルの左端
     const by = ey - bh / 2; // ラベルの上端（折れ点の高さに縦中央を合わせる）
     return { sxp, syp, ex, ey, bx, by };
   };
@@ -3638,23 +3644,89 @@ function draw(now) {
       ctx.stroke();
     }
   }
-  // 大隊ハイライト（0.21）: 大隊所属のユニットを選ぶと、その大隊の
-  // 全中隊と大隊長が、呼吸するような弱い明滅（パルス状のグロー）で
-  // 浮かび上がる。チカチカする点滅ではなく約4秒周期のゆっくりした
-  // 明滅。選択中のみ・所属ヘックスだけを塗るので描画負荷は小さい。
+  // 大隊ハイライト（0.22 でシルエット方式に変更）: 大隊所属のユニットを
+  // 選ぶと、その大隊のヘックス群を「1つの塊」として浮かび上がらせる。
+  // 0.21 はヘックスごとのグローで「同じ大隊という一体感がない」との
+  // 実機フィードバックを受けたため、塗りは所属ヘックス全部を1つの
+  // パスにまとめて1回で塗る一様な金のウォッシュにし（重なる部分も
+  // 二重に濃くならない）、輪郭は大隊の外周だけ（隣のヘックスが同じ
+  // 大隊に属さない辺だけ）を引く。大隊長から各中隊へは淡い指揮線を
+  // 引いて一体感を補う。明滅は塊全体に一体で適用する：周期は約3秒、
+  // レイズドコサインに smoothstep を重ねたイーズで「ふわっと膨らんで
+  // ふわっと引く」呼吸にし、振幅は塗り 0.05〜0.24・輪郭 0.20〜0.70 と
+  // 広めに取る（0.21 は約4秒周期・塗り 0.08〜0.18・輪郭 0.25〜0.55）。
+  // 選択した瞬間は約0.75秒だけ強めに光る「咲く」入りを付け、その後
+  // ゆっくりした明滅に落ち着く。選択中のみ・所属ヘックスだけの
+  // 処理なので描画負荷は小さい。
   if (state.selected && state.selected.bn && onMap(state.selected)) {
     const bn = state.selected.bn;
-    const pulse = 0.5 + 0.5 * Math.sin(now / 650);
-    for (const u of state.units) {
-      if (!onMap(u) || u.bn !== bn) continue;
-      const { x, y } = dcenter(u.col, u.row);
-      hexPath(ctx, x, y, HEX_SIZE - 1);
-      ctx.fillStyle = `rgba(255,203,92,${0.08 + pulse * 0.10})`;
-      ctx.fill();
-      ctx.strokeStyle = `rgba(232,164,32,${0.25 + pulse * 0.30})`;
-      ctx.lineWidth = 1.6;
+    if (bnGlowSelId !== state.selected.id) { bnGlowSelId = state.selected.id; bnGlowT0 = now; }
+    const members = [];
+    for (const u of state.units) if (onMap(u) && u.bn === bn) members.push(u);
+    const ph = ((now - bnGlowT0) % 3000) / 3000; // 明滅の位相（約3秒周期）
+    const sw = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2); // 0→1→0（両端で水平になる波）
+    const ease = sw * sw * (3 - 2 * sw); // smoothstep で滞留感（メリハリ）を強める
+    const bt = (now - bnGlowT0) / 750; // 「咲く」入りの経過（750ms）
+    const bb = bt < 1 ? 1 - bt : 0;
+    const bloom = bb * bb * (3 - 2 * bb); // 入り始めに強く、なめらかに消える
+    const pts = members.map(u => dcenter(u.col, u.row));
+    const ctrKey = (px, py) => Math.round(px * 4) + "," + Math.round(py * 4);
+    const ctrSet = new Set(pts.map(p => ctrKey(p.x, p.y)));
+    const cornerOf = (p, i, size) => {
+      const a = Math.PI / 180 * (60 * i - 30); // hexPath と同じ角の置き方
+      return { x: p.x + size * Math.cos(a), y: p.y + size * Math.sin(a) };
+    };
+    ctx.save();
+    // 塗り：和集合を1つのパスにまとめて1回で塗る
+    ctx.beginPath();
+    for (const p of pts) {
+      for (let i = 0; i < 6; i++) {
+        const c = cornerOf(p, i, HEX_SIZE + 0.6); // 隣との間に隙間が出ないよう少しだけ大きく
+        if (i === 0) ctx.moveTo(c.x, c.y); else ctx.lineTo(c.x, c.y);
+      }
+      ctx.closePath();
+    }
+    ctx.fillStyle = `rgba(255,203,92,${0.05 + ease * 0.19 + bloom * 0.13})`;
+    ctx.fill();
+    // 指揮線：大隊長から各中隊へ（淡く、明滅に連動させる）
+    const cmd = members.find(u => u.type === "cmd");
+    if (cmd && members.length > 1) {
+      const cp = dcenter(cmd.col, cmd.row);
+      ctx.beginPath();
+      for (const u of members) {
+        if (u === cmd) continue;
+        const p = dcenter(u.col, u.row);
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = `rgba(255,220,130,${0.13 + ease * 0.10 + bloom * 0.10})`;
+      ctx.lineWidth = 1.1;
       ctx.stroke();
     }
+    // 輪郭：外周の辺だけを集める（辺の向こう側に同大隊のヘックスが
+    // あれば内側の辺なので引かない）。表示座標上で幾何的に判定する
+    // ので、盤面反転時でもそのまま合う
+    ctx.beginPath();
+    for (const p of pts) {
+      for (let e = 0; e < 6; e++) {
+        const c1 = cornerOf(p, e, HEX_SIZE);
+        const c2 = cornerOf(p, (e + 1) % 6, HEX_SIZE);
+        const nx = c1.x + c2.x - p.x, ny = c1.y + c2.y - p.y; // その辺の向こう側にある隣ヘックスの中心
+        if (ctrSet.has(ctrKey(nx, ny))) continue;
+        ctx.moveTo(c1.x, c1.y);
+        ctx.lineTo(c2.x, c2.y);
+      }
+    }
+    ctx.lineCap = "round"; // 辺同士の継ぎ目を丸くして外周をなめらかに見せる
+    ctx.strokeStyle = `rgba(255,190,70,${0.04 + ease * 0.05 + bloom * 0.10})`; // ハロー（太く淡く）
+    ctx.lineWidth = 5.5;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(232,164,32,${0.20 + ease * 0.50 + bloom * 0.25})`; // 本線
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  } else if (bnGlowSelId !== null) {
+    bnGlowSelId = null; // 選択が外れたら次回の選択でまた「咲く」入りを出す
   }
   for (const u of state.units) {
     if (!onMap(u)) continue;
