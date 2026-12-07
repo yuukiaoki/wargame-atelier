@@ -266,12 +266,31 @@ button#sound-toggle, button#volume-btn {
   margin-top: -3px;
   text-align: center;
   font-size: 10px;
+  font-weight: bold;
   letter-spacing: 0.06em;
   white-space: nowrap;
-  color: rgba(255, 252, 240, 0.6);
-  text-shadow: 0 1px 3px rgba(20, 30, 45, 0.85), 0 0 6px rgba(20, 30, 45, 0.5);
+  /* 0.27：絵図の上では透け文字が読みづらいため、濃いブロンズの
+     小さな銘板にクリーム色の太字で載せ、はっきり読めるようにした */
+  color: #ffe9c9;
+  background: rgba(43, 26, 10, 0.85);
+  border: 1px solid rgba(237, 169, 110, 0.8);
+  border-radius: 4px;
+  padding: 2px 0;
+  text-shadow: 0 -1px 1px rgba(30, 15, 2, 0.8);
   pointer-events: none;
   user-select: none;
+}
+/* 0.27：フェイズ終了ボタンは差し色として一段濃い赤銅の板にし、
+   記号（⏭）をクリーム色で浮かせて、ズームボタンとの区別と
+   可読性を両立させる */
+#zoom-float button#end-phase {
+  background:
+    linear-gradient(180deg, rgba(255, 216, 176, 0.5) 0%, rgba(255, 216, 176, 0) 48%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(50, 10, 2, 0.05) 2px 4px),
+    linear-gradient(180deg, #e07a4e 0%, #bc4f30 40%, #93331f 66%, #6e1f16 100%);
+  border-color: #571a10;
+  color: #ffe9c9;
+  text-shadow: 0 -1px 1px rgba(40, 8, 2, 0.55), 0 1px 0 rgba(255, 196, 140, 0.35);
 }
 /* 方位表示：古典的な北矢印の記号（自作 SVG）を半透明で重ねる。位置は
    game.js の placeCompass() がキャンバス（マップ本体）の表示矩形の

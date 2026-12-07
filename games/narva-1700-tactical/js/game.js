@@ -2174,20 +2174,20 @@ function showUnitInfo(u, col, row) {
       ? (u.form === "line" ? `横隊（射撃最大${gapaNote ? "・Gå på 可" : ""}${chargeNote ? "・突撃 可" : ""}・旋回遅・側面に弱い）` : u.form === "column" ? `縦隊（移動力+3・難地形に速い・旋回速・射撃／白兵の戦闘力は半分${gapaNote ? "・Gå på 不可" : ""}${chargeNote ? "・突撃 不可" : ""}）` : "方陣（全方向が正面・対騎兵に強い・移動不可・射撃は一面分・砲撃に弱い）")
       : "—";
     el.innerHTML = `<strong>${u.name}</strong>（${sideLabel(u.side)}・${TYPE_NAMES[u.type]}${u.bnName ? "／" + u.bnName : ""}）<br>` +
-      `戦力 ${u.str} / ${u.maxStr}（攻撃時 ${attackStrength(u)}・防御時 ${defenseStrength(u, true)}${u.type === "mus" ? `・射撃力 ${fireStrength(u, u)}` : ""}）<br>` +
-      `向き：${u.form === "square" ? "なし（方陣は全方向が正面）" : DIR_NAMES[u.face]}／地形：${t.name}／練度：${QUALITY_NAMES[u.quality]}／隊形：${formNote}<br>` +
-      `指揮：${inCommand(u) ? "指揮下（乱れ回復・士気に有利）" : "指揮外（ペナルティなし）"}` +
-      (u.type === "cmd" ? `<br>指揮範囲：自大隊の中隊へ ${cmdRange.bn} ヘックス以内` : u.type === "gen" ? `<br>指揮範囲：全軍へ ${cmdRadiusOf(u)} ヘックス以内` : "") +
-      ((u.disorderTurns || 0) > 0 ? `<br>⚠ 隊形の乱れ ${u.disorderTurns}（攻撃・防御-1${u.side === "sweden" && isInfantry(u) ? "、Gå på 不可" : ""}${u.side === "russia" && isInfantry(u) ? "、突撃 不可" : ""}）` : "") +
-      (u.side === "sweden" && u.type === "cav" && (u.chargeDist || 0) >= 2 ? `<br>楔・密集突撃の勢い：今フェイズ ${u.chargeDist} ヘックス駆けて攻撃+${u.chargeDist >= 3 ? 2 : 1}` : "") +
-      (u.side === state.player && state.phase === state.player ? `<br>移動力：残り ${u.mpLeft}（移動：${u.moved ? "一部使用" : "未使用"}／攻撃：${u.attacked ? "済" : "可"}）　旋回 Q（左）／E（右）・隊形変更 F（歩兵のみ、移動前のみ可＝変更で移動力を使い切る）` : "") +
+      `<strong>戦力</strong> ${u.str} / ${u.maxStr}（攻撃時 ${attackStrength(u)}・防御時 ${defenseStrength(u, true)}${u.type === "mus" ? `・射撃力 ${fireStrength(u, u)}` : ""}）<br>` +
+      `<strong>向き：</strong>${u.form === "square" ? "なし（方陣は全方向が正面）" : DIR_NAMES[u.face]}／<strong>地形：</strong>${t.name}／<strong>練度：</strong>${QUALITY_NAMES[u.quality]}／<strong>隊形：</strong>${formNote}<br>` +
+      `<strong>指揮：</strong>${inCommand(u) ? "指揮下（乱れ回復・士気に有利）" : "指揮外（ペナルティなし）"}` +
+      (u.type === "cmd" ? `<br><strong>指揮範囲：</strong>自大隊の中隊へ ${cmdRange.bn} ヘックス以内` : u.type === "gen" ? `<br><strong>指揮範囲：</strong>全軍へ ${cmdRadiusOf(u)} ヘックス以内` : "") +
+      ((u.disorderTurns || 0) > 0 ? `<br>⚠ <strong>隊形の乱れ</strong> ${u.disorderTurns}（攻撃・防御-1${u.side === "sweden" && isInfantry(u) ? "、Gå på 不可" : ""}${u.side === "russia" && isInfantry(u) ? "、突撃 不可" : ""}）` : "") +
+      (u.side === "sweden" && u.type === "cav" && (u.chargeDist || 0) >= 2 ? `<br><strong>楔・密集突撃の勢い：</strong>今フェイズ ${u.chargeDist} ヘックス駆けて攻撃+${u.chargeDist >= 3 ? 2 : 1}` : "") +
+      (u.side === state.player && state.phase === state.player ? `<br><strong>移動力：</strong>残り ${u.mpLeft}（移動：${u.moved ? "一部使用" : "未使用"}／攻撃：${u.attacked ? "済" : "可"}）　旋回 Q（左）／E（右）・隊形変更 F（歩兵のみ、移動前のみ可＝変更で移動力を使い切る）` : "") +
       (u.side === "russia" && u.col === BRIDGE.col && u.row === BRIDGE.row && !state.bridgeDown
         ? `<br>橋の上にいる。フェイズ終了時に枠があれば対岸へ脱出する（今ターン ${state.crossings}/${BRIDGE_CAPACITY}）。` : "");
   } else if (col !== undefined) {
     const t = terrainAt(col, row);
     el.innerHTML = t.cost === Infinity
-      ? `地形：${t.name}（進入不可）`
-      : `地形：${t.name}（移動コスト ${t.cost}、防御ボーナス +${t.def}）`;
+      ? `<strong>地形：</strong>${t.name}（進入不可）`
+      : `<strong>地形：</strong>${t.name}（移動コスト ${t.cost}、防御ボーナス +${t.def}）`;
   }
   refreshFormButtons();
   // サイドパネルの連動：ユニット／地形を表示するときは情報パネルを開き、
