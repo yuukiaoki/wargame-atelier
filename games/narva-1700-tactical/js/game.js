@@ -3545,9 +3545,11 @@ function draw(now) {
       }
       // 0.21: ヘックス線は細く薄くし、盤面が「絵図」として読めるようにする
       // （0.25: 絵図の上にも従来どおり薄く重ねる）
+      // （0.26: 実機フィードバックを受け、格子がきちんと読めるよう
+      //   不透明度 0.20→0.38、幅 0.8→1.1 に視認性を引き上げた）
       hexPath(ctx, x, y, HEX_SIZE - 1);
-      ctx.strokeStyle = "rgba(90,95,100,0.20)";
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = "rgba(90,95,100,0.38)";
+      ctx.lineWidth = 1.1;
       ctx.stroke();
       if (!usePainting) {
         if (flipped) {
