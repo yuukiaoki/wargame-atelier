@@ -2483,10 +2483,11 @@ function getPaper(w, h) {
   const g = cv.getContext("2d");
   g.fillStyle = "#e6e4da";
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 32; i++) {
     const x = hash2(i, 7, 1) * w, y = hash2(3, i, 2) * h, r = 90 + hash2(i, i, 3) * 190;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, i % 2 === 0 ? "rgba(90,100,120,0.05)" : "rgba(255,255,250,0.06)");
+    // 0.21: 3つに1つは暖色（セピア）のウォッシュにし、古地図の紙の色むらを強める
+    grad.addColorStop(0, i % 3 === 0 ? "rgba(150,118,66,0.05)" : i % 2 === 0 ? "rgba(90,100,120,0.05)" : "rgba(255,255,250,0.06)");
     grad.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = grad;
     g.fillRect(x - r, y - r, r * 2, r * 2);
@@ -2702,6 +2703,53 @@ function drawRoads(ctx) {
       }
     }
     ctx.stroke();
+  }
+}
+
+// ---------- 地形の連続描画（0.21） ----------
+// 林と築城線は、隣接する同種ヘックス同士を視覚的につなぎ、1ヘックス
+// ごとの「スタンプ」ではなく、連続した森・防衛線として読めるようにする。
+// 道路と同じく表示座標（dcenter）で結ぶため、盤面反転時もそのまま合う。
+// 地形データと判定には一切触れない（表示のみの変更）。
+function drawTerrainLinks(ctx) {
+  // 築城線: 隣接する築城ヘックス同士を土塁の帯でつなぐ
+  ctx.lineCap = "round";
+  for (const [w, col] of [[11, "rgba(122,95,52,0.50)"], [5.5, "rgba(150,120,68,0.55)"]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    for (let r = 0; r < SCENARIO.rows; r++) {
+      for (let c = 0; c < SCENARIO.cols; c++) {
+        if (SCENARIO.map[r][c] !== "t") continue;
+        const a = dcenter(c, r);
+        for (const [nc, nr] of neighbors(c, r)) {
+          if (SCENARIO.map[nr][nc] !== "t") continue;
+          if (key(nc, nr) < key(c, r)) continue;
+          const b = dcenter(nc, nr);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        }
+      }
+    }
+    ctx.stroke();
+  }
+  // 林: 隣接する林ヘックスとの間に木を足し、森がつながって見えるようにする
+  for (let r = 0; r < SCENARIO.rows; r++) {
+    for (let c = 0; c < SCENARIO.cols; c++) {
+      if (SCENARIO.map[r][c] !== "w") continue;
+      const a = dcenter(c, r);
+      for (const [nc, nr] of neighbors(c, r)) {
+        if (SCENARIO.map[nr][nc] !== "w") continue;
+        if (key(nc, nr) < key(c, r)) continue;
+        const b = dcenter(nc, nr);
+        for (let i = 0; i < 2; i++) {
+          const t = 0.38 + i * 0.24 + (hash2(c + nc, r + nr, 130 + i) - 0.5) * 0.1;
+          const px = a.x + (b.x - a.x) * t + (hash2(c, r + nr, 140 + i) - 0.5) * 7;
+          const py = a.y + (b.y - a.y) * t + (hash2(c + nr, r, 150 + i) - 0.5) * 6;
+          drawTree(ctx, px, py, 0.75 + hash2(nc, nr, 160 + i) * 0.3);
+        }
+      }
+    }
   }
 }
 
@@ -3077,19 +3125,31 @@ function drawUnit(ctx, u, now) {
     ctx.stroke();
     ctx.restore();
   }
-  // 連隊旗: 大隊長・将軍は旗竿のある旗、中隊は棒の端に小さな旗。
-  // 中隊の小旗は 0.110 で布を約2倍にし、取り付け位置をバーの左端の
-  // 外側かつ上方へずらした（横隊でバー本体や兵種アイコンと重なって
-  // 見にくかったためのユーザー指示）。指揮官の旗は従来の寸法のまま。
+  // 連隊旗（0.21 で旗を大隊長へ集約）: 大きな連隊旗は大隊長・将軍だけが
+  // 持ち（従来より一回り大きくした）、大隊所属の中隊は細い小旗（ペナント）
+  // に替えた。全体表示で戦列が旗の縞模様に見える問題への対処で、史実でも
+  // 軍旗は大隊単位で持つものに近い。大隊に属さない独立ユニット（砲兵
+  // など）は従来の旗のまま（0.110 で布を約2倍にし、取り付け位置をバーの
+  // 左端の外側かつ上方へずらした形を維持する）。
   const spec = flagSpec(u);
   if (u.type === "cmd" || u.type === "gen") {
     ctx.strokeStyle = "#3a2c18";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x, y - 25);
+    ctx.lineTo(x, y - 30);
     ctx.stroke();
-    drawFlagCloth(ctx, x + 1.2, y - 25, 17, 11, spec, u.side);
+    drawFlagCloth(ctx, x + 1.2, y - 30, 22, 14, spec, u.side);
+  } else if (u.bn) {
+    // 大隊所属中隊の細い小旗: 竿は短く、布は細長いペナントにする
+    const fx = square ? x - 12 : x - bCos * (shapeW / 2 + 3), fy = square ? y - 12 : y - bSin * (shapeW / 2 + 3);
+    ctx.strokeStyle = "#3a2c18";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy + 2);
+    ctx.lineTo(fx, fy - 9);
+    ctx.stroke();
+    drawFlagCloth(ctx, fx - 0.5, fy - 14.5, 10.5, 5.5, spec, u.side);
   } else {
     const fx = square ? x - 12 : x - bCos * (shapeW / 2 + 3), fy = square ? y - 12 : y - bSin * (shapeW / 2 + 3);
     ctx.strokeStyle = "#3a2c18";
@@ -3448,8 +3508,9 @@ function draw(now) {
         ? `rgba(255,255,252,${(v - 0.5) * 0.10})`
         : `rgba(80,90,110,${(0.5 - v) * 0.10})`;
       ctx.fill();
-      ctx.strokeStyle = "rgba(90,95,100,0.45)";
-      ctx.lineWidth = 1;
+      // 0.21: ヘックス線は細く薄くし、盤面が「絵図」として読めるようにする
+      ctx.strokeStyle = "rgba(90,95,100,0.20)";
+      ctx.lineWidth = 0.8;
       ctx.stroke();
       const ch = SCENARIO.map[r][c];
       if (flipped) {
@@ -3464,6 +3525,7 @@ function draw(now) {
       }
     }
   }
+  drawTerrainLinks(ctx);
   drawRoads(ctx);
   // 行動済みユニットのヘクスを薄く暗くする（地形・道路の後、ハイライト
   // 類より前に描くので、ハイライトとユニット自体の見た目は損なわない。
@@ -3573,6 +3635,24 @@ function draw(now) {
       ctx.arc(x, y, HEX_SIZE * 0.52 + Math.sin(now / 200) * 1.8, 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(200,40,25,0.85)";
       ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+  }
+  // 大隊ハイライト（0.21）: 大隊所属のユニットを選ぶと、その大隊の
+  // 全中隊と大隊長が、呼吸するような弱い明滅（パルス状のグロー）で
+  // 浮かび上がる。チカチカする点滅ではなく約4秒周期のゆっくりした
+  // 明滅。選択中のみ・所属ヘックスだけを塗るので描画負荷は小さい。
+  if (state.selected && state.selected.bn && onMap(state.selected)) {
+    const bn = state.selected.bn;
+    const pulse = 0.5 + 0.5 * Math.sin(now / 650);
+    for (const u of state.units) {
+      if (!onMap(u) || u.bn !== bn) continue;
+      const { x, y } = dcenter(u.col, u.row);
+      hexPath(ctx, x, y, HEX_SIZE - 1);
+      ctx.fillStyle = `rgba(255,203,92,${0.08 + pulse * 0.10})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(232,164,32,${0.25 + pulse * 0.30})`;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
   }
