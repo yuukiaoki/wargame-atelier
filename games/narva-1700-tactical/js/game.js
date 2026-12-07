@@ -2319,6 +2319,18 @@ const combatFx = [];
 let snowFlakes = null;
 let paperTex = null;
 
+// ---------- 背景の絵図（0.25） ----------
+// シナリオの地形データから描き出した下絵を水彩の絵図に変換した画像を、
+// 盤面の背景としてワールド座標系に敷く。絵図の地形（川・橋・要塞・
+// 築城線・街道・丘・林）はデータのヘックス位置と照合済み（DESIGN-NOTES
+// §33）。読み込み完了までは従来の手続き描画で表示し、読み込めない
+// 環境でも手続き描画にフォールバックする。地形データと判定は無変更。
+const mapPainting = new Image();
+mapPainting.src = "images/map-painting.webp";
+function paintingReady() {
+  return mapPainting.complete && mapPainting.naturalWidth > 0;
+}
+
 function sfx(name, arg) {
   try {
     if (typeof Snd !== "undefined" && Snd && typeof Snd[name] === "function") Snd[name](arg);
@@ -3501,38 +3513,72 @@ function draw(now) {
     const sd = 1 - shAge / 380;
     ctx.translate(Math.sin(shAge * 0.09) * shakeAmp * sd, Math.cos(shAge * 0.113) * shakeAmp * 0.7 * sd);
   }
+  // 背景の絵図（0.25）: 読み込み済みならワールド全面に敷く。盤面反転
+  // 時は dcenter と同じ点対称（中心に対する180°回転）で描き、地形の
+  // 位置が反転表示のヘックスと一致するようにする
+  const usePainting = paintingReady();
+  if (usePainting) {
+    ctx.save();
+    if (flipped) {
+      ctx.translate(WORLD_W / 2, WORLD_H / 2);
+      ctx.rotate(Math.PI);
+      ctx.translate(-WORLD_W / 2, -WORLD_H / 2);
+    }
+    ctx.drawImage(mapPainting, 0, 0, WORLD_W, WORLD_H);
+    ctx.restore();
+  }
   for (let r = 0; r < SCENARIO.rows; r++) {
     for (let c = 0; c < SCENARIO.cols; c++) {
       const { x, y } = dcenter(c, r);
-      const t = terrainAt(c, r);
-      hexPath(ctx, x, y, HEX_SIZE - 1);
-      ctx.fillStyle = t.color;
-      ctx.fill();
-      const v = hash2(c, r, 90);
-      hexPath(ctx, x, y, HEX_SIZE - 1);
-      ctx.fillStyle = v > 0.5
-        ? `rgba(255,255,252,${(v - 0.5) * 0.10})`
-        : `rgba(80,90,110,${(0.5 - v) * 0.10})`;
-      ctx.fill();
+      const ch = SCENARIO.map[r][c];
+      if (!usePainting) {
+        const t = terrainAt(c, r);
+        hexPath(ctx, x, y, HEX_SIZE - 1);
+        ctx.fillStyle = t.color;
+        ctx.fill();
+        const v = hash2(c, r, 90);
+        hexPath(ctx, x, y, HEX_SIZE - 1);
+        ctx.fillStyle = v > 0.5
+          ? `rgba(255,255,252,${(v - 0.5) * 0.10})`
+          : `rgba(80,90,110,${(0.5 - v) * 0.10})`;
+        ctx.fill();
+      }
       // 0.21: ヘックス線は細く薄くし、盤面が「絵図」として読めるようにする
+      // （0.25: 絵図の上にも従来どおり薄く重ねる）
+      hexPath(ctx, x, y, HEX_SIZE - 1);
       ctx.strokeStyle = "rgba(90,95,100,0.20)";
       ctx.lineWidth = 0.8;
       ctx.stroke();
-      const ch = SCENARIO.map[r][c];
-      if (flipped) {
-        // 装飾の向きも盤面に合わせて180°回す（土塁の杭の向きなど）
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.PI);
-        drawDecor(ctx, ch, 0, 0, c, r);
-        ctx.restore();
-      } else {
-        drawDecor(ctx, ch, x, y, c, r);
+      if (!usePainting) {
+        if (flipped) {
+          // 装飾の向きも盤面に合わせて180°回す（土塁の杭の向きなど）
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.PI);
+          drawDecor(ctx, ch, 0, 0, c, r);
+          ctx.restore();
+        } else {
+          drawDecor(ctx, ch, x, y, c, r);
+        }
+      } else if (ch === "B" && state.bridgeDown) {
+        // 絵図の橋は無事な姿なので、橋が落ちた場合だけ壊れた橋の
+        // 装飾を絵図の上に重ねる
+        if (flipped) {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.PI);
+          drawBridgeDecor(ctx, 0, 0);
+          ctx.restore();
+        } else {
+          drawBridgeDecor(ctx, x, y);
+        }
       }
     }
   }
-  drawTerrainLinks(ctx);
-  drawRoads(ctx);
+  if (!usePainting) {
+    drawTerrainLinks(ctx);
+    drawRoads(ctx);
+  }
   // 行動済みユニットのヘクスを薄く暗くする（地形・道路の後、ハイライト
   // 類より前に描くので、ハイライトとユニット自体の見た目は損なわない。
   // 「行動済み」の定義は drawUnit の done と同じ＝自軍フェイズで、攻撃済み
