@@ -18,7 +18,7 @@ const SCENARIO = {
   rows: 30,
   maxTurns: 24,
   // --- 共通エンジン（shared/）向けの設定（共通化で追加） ---
-  version: "0.37",
+  version: "0.38",
   foeSide: "allied",
   topSide: "allied",
   worldW: 1446, worldH: 1230,
@@ -27,7 +27,13 @@ const SCENARIO = {
   compassDirs: { normal: ["東", "南", "西", "北"], flipped: ["西", "北", "東", "南"] },
   worksChar: "o",
   worksChars: ["o"],
-  theme: { treeFill: "rgba(245,248,250,0.85)", plainStroke: "rgba(140,150,160,0.35)" },
+  // 0.38：手続き描画（絵図のフォールバック）の装飾色を冬の寒色に
+  // 統一した（逆茂木の線と街道は冷えた灰色寄り）。未指定時の
+  // エンジン既定色は従来の暖色のまま（夏の作品向け）
+  theme: { treeFill: "rgba(245,248,250,0.85)", plainStroke: "rgba(140,150,160,0.35)",
+    worksFill: "rgba(106,98,84,0.75)", worksHi: "rgba(130,120,102,0.8)",
+    worksBandA: "rgba(106,98,84,0.50)", worksBandB: "rgba(130,120,102,0.55)",
+    roadEdge: "rgba(118,128,140,0.9)", roadFill: "#edf0ee" },
   orderSfx: { sweden: { sfx: "order", skipSquare: true }, allied: { sfx: "orderPl" } },
   order2Src: {
     column: "audio/order-column-allied.mp3?v=20261201-frau1",
@@ -89,13 +95,14 @@ const SCENARIO = {
   escapeHexes: [[13, 0], [14, 0], [15, 0]],
   breachRow: 10, // この行以下（row<=10）に達したスウェーデン中隊は連合軍の戦線を突破したものとする
   roadRow: 3,    // この行以下（row<=3）に達したスウェーデン中隊は退路の街道に到達したものとする
+  // size は地名の文字の大きさ（0.38 で書き文字化に合わせて付与）
   labels: [
-    { col: 2, row: 10, text: "ゲイエルスドルフ" },
-    { col: 27, row: 10, text: "レールスドルフ" },
-    { col: 14, row: 2, text: "フラウシュタット（退路）" },
-    { col: 8, row: 13, text: "逆茂木の線" },
-    { col: 3, row: 19, text: "凍った湿地" },
-    { col: 13, row: 29, text: "スウェーデン軍展開地" },
+    { col: 2, row: 10, text: "ゲイエルスドルフ", size: 20 },
+    { col: 27, row: 10, text: "レールスドルフ", size: 20 },
+    { col: 14, row: 2, text: "フラウシュタット（退路）", size: 19 },
+    { col: 8, row: 13, text: "逆茂木の線", size: 18 },
+    { col: 3, row: 19, text: "凍った湿地", size: 17 },
+    { col: 13, row: 29, text: "スウェーデン軍展開地", size: 18 },
   ],
   units: (() => {
     const U = [];
@@ -218,11 +225,13 @@ const SCENARIO = {
 };
 
 // 地形定義: cost は移動コスト（MP制、平地=2を基準に2倍スケール）, def は防御側の戦力ボーナス
+// color は手続き描画（絵図のフォールバック）用。0.38 で雪原が
+// 「砂漠」に見えないよう寒色へ寄せた。cost／def は無変更
 const TERRAIN = {
-  ".": { name: "平地（雪原）", cost: 2, def: 0, color: "#dde0d2" },
-  "r": { name: "街道", cost: 2, def: 0, color: "#e9e1c6" },
-  "V": { name: "村落", cost: 2, def: 1, color: "#c9b489" },
+  ".": { name: "平地（雪原）", cost: 2, def: 0, color: "#e9eef3" },
+  "r": { name: "街道", cost: 2, def: 0, color: "#dde3e6" },
+  "V": { name: "村落", cost: 2, def: 1, color: "#b3a996" },
   "w": { name: "林・茂み", cost: 3, def: 1, color: "#66805f" },
   "m": { name: "凍った湿地", cost: 3, def: 0, color: "#b9c8c4" },
-  "o": { name: "障害物（逆茂木）", cost: 4, def: 1, color: "#a8905f" }
+  "o": { name: "障害物（逆茂木）", cost: 4, def: 1, color: "#8d8272" }
 };
