@@ -25,7 +25,7 @@ const SCENARIO = {
   rows: 34,
   maxTurns: 30,
   // --- 共通エンジン（shared/）向けの設定（共通化で追加） ---
-  version: "0.28",
+  version: "0.29",
   foeSide: "russia",
   topSide: "russia",
   worldW: 1176, worldH: 1386,
@@ -34,7 +34,14 @@ const SCENARIO = {
   compassDirs: { normal: ["東", "南", "西", "北"], flipped: ["西", "北", "東", "南"] },
   worksChar: "t",
   worksChars: ["t"],
-  theme: { treeFill: "rgba(245,248,250,0.85)", plainStroke: "rgba(140,150,160,0.35)" },
+  // 0.29：手続き描画（絵図のフォールバック）の装飾色を冬の寒色に
+  // 統一した（丘は雪をかぶった青灰色、土塁と街道は冷えた灰色寄り）。
+  // 未指定時のエンジン既定色は従来の暖色のまま（夏の作品向け）
+  theme: { treeFill: "rgba(245,248,250,0.85)", plainStroke: "rgba(140,150,160,0.35)",
+    hillFill: "rgba(148,164,182,0.55)", hillShade: "rgba(94,110,130,0.38)",
+    worksFill: "rgba(106,98,84,0.75)", worksHi: "rgba(130,120,102,0.8)",
+    worksBandA: "rgba(106,98,84,0.50)", worksBandB: "rgba(130,120,102,0.55)",
+    roadEdge: "rgba(118,128,140,0.9)", roadFill: "#edf0ee" },
   orderSfx: { sweden: { sfx: "order", skipSquare: true } },
   assetVer: "20261201-tac19",
   shockLabel: "ロシア軍",
@@ -105,16 +112,17 @@ const SCENARIO = {
   eastBank: { col: 4, row: 0 },      // 橋の対岸
   bridgeApproach: { col: 4, row: 2 },// 橋の手前（こちら側）
   breachRow: 10,                     // この行以下（row<=10）に達したスウェーデン中隊は築城線突破
+  // size は地名の文字の大きさ（0.29 で書き文字化に合わせて付与）
   labels: [
-    { col: 12, row: 33, text: "レーヴァル街道" },
-    { col: 14, row: 24, text: "ヘルマンスベルク" },
-    { col: 19, row: 13, text: "露軍環状築城線" },
-    { col: 20, row: 9, text: "露軍野営地" },
-    { col: 6, row: 2, text: "カンペルホルム橋" },
-    { col: 11, row: 3, text: "ナルヴァ要塞" },
-    { col: 17, row: 0, text: "イヴァンゴロド" },
-    { col: 20, row: 1, text: "ナロヴァ川" },
-    { col: 2, row: 29, text: "スウェーデン軍展開地" },
+    { col: 12, row: 33, text: "レーヴァル街道", size: 17 },
+    { col: 14, row: 24, text: "ヘルマンスベルク", size: 19 },
+    { col: 19, row: 13, text: "露軍環状築城線", size: 20 },
+    { col: 20, row: 9, text: "露軍野営地", size: 18 },
+    { col: 6, row: 2, text: "カンペルホルム橋", size: 21 },
+    { col: 11, row: 3, text: "ナルヴァ要塞", size: 22 },
+    { col: 17, row: 0, text: "イヴァンゴロド", size: 20 },
+    { col: 20, row: 1, text: "ナロヴァ川", size: 22 },
+    { col: 2, row: 29, text: "スウェーデン軍展開地", size: 18 },
   ],
   units: (() => {
     const U = [];
@@ -223,14 +231,17 @@ const SCENARIO = {
 };
 
 // 地形定義: cost は移動コスト（MP制、平地=2を基準に2倍スケール）, def は防御側の戦力ボーナス
+// color は手続き描画（絵図のフォールバック）用。0.29 で雪原が
+// 「砂漠」に見えないよう寒色へ寄せた（地色は白＋青灰色、丘は雪の
+// 青灰色、要塞は冷えた石色）。cost／def は無変更
 const TERRAIN = {
-  ".": { name: "平地（雪原）", cost: 2, def: 0, color: "#dde0d2" },
-  "r": { name: "街道", cost: 2, def: 0, color: "#e9e1c6" },
-  "h": { name: "丘陵", cost: 3, def: 1, color: "#b3a888" },
+  ".": { name: "平地（雪原）", cost: 2, def: 0, color: "#e9eef3" },
+  "r": { name: "街道", cost: 2, def: 0, color: "#dde3e6" },
+  "h": { name: "丘陵", cost: 3, def: 1, color: "#a9b6c2" },
   "w": { name: "林", cost: 3, def: 1, color: "#66805f" },
-  "t": { name: "築城線・土塁", cost: 4, def: 2, color: "#a8905f" },
-  "C": { name: "ナルヴァ要塞", cost: Infinity, def: 0, color: "#c9b995" },
-  "I": { name: "イヴァンゴロド", cost: Infinity, def: 0, color: "#c9b995" },
+  "t": { name: "築城線・土塁", cost: 4, def: 2, color: "#8d8272" },
+  "C": { name: "ナルヴァ要塞", cost: Infinity, def: 0, color: "#aca698" },
+  "I": { name: "イヴァンゴロド", cost: Infinity, def: 0, color: "#aca698" },
   "~": { name: "ナロヴァ川", cost: Infinity, def: 0, color: "#7598b5" },
   "B": { name: "カンペルホルム橋", cost: 2, def: 0, color: "#9a7c52" }
 };
