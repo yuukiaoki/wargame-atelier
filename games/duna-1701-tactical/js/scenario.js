@@ -22,6 +22,38 @@ const SCENARIO = {
   cols: 30,
   rows: 30,
   maxTurns: 24,
+  // --- 共通エンジン（shared/）向けの設定 ---
+  version: "0.41",
+  foeSide: "allied",
+  topSide: "allied",
+  worldW: 1446, worldH: 1230,
+  lsPrefix: "duna1701tactical",
+  sideLabels: { sweden: "スウェーデン軍", foe: "ザクセン＝ロシア連合軍" },
+  // 画面の上＝史実の南西（コブロン方面）、右＝北西、下＝北東（リガ方面）、
+  // 左＝南東（上流）。北は画面の右下寄り（約45度ずれる）ため、方位表示は
+  // 最も近い画面方向（右）を北として近似する（DESIGN-NOTES 参照）。
+  compassDirs: { normal: ["南西", "北", "北東", "南東"], flipped: ["北東", "南東", "南西", "北"] },
+  worksChar: "t", // 堡塁・土塁（束柴による強襲ボーナスと騎兵の不利の対象）
+  worksChars: ["t", "o"], // ゴーポー士気判定で守備側が踏みとどまる地形（堡塁と拒馬）
+  theme: { treeFill: "rgba(126,166,96,0.9)", plainStroke: "rgba(148,138,88,0.4)" },
+  orderSfx: { sweden: { sfx: "order", skipSquare: true } }, // 連合軍の号令音声はない（ナルヴァのロシア軍と同じ扱い）
+  assetVer: "20261208-duna1",
+  shockLabel: "連合軍",
+  // 総崩れの閾値はフラウシュタット（20）より高い26。ザクセン軍は秩序を
+  // 保って退却した史実と、捕虜VPの調整（DESIGN-NOTES §5）による。
+  collapse: { threshold: 26, offset: 25, text: "⚠ 連合軍は総崩れとなった。兵はシュピルヴェ支流の橋へ殺到し始める。" },
+  holdLimitRow: 22, // 連合軍歩兵AIの反撃はこの行より下（上陸地帯側）へは出ない
+  artGoal: { col: 14, row: 23 }, // スウェーデン連隊砲の目指す砲撃位置（橋頭堡の直後）
+  hqRefuge: { col: 14, row: 1 }, // パイクルが退く先（コブロンへの街道）
+  flagFamilies: { swe: [0, 3, 5, 7], sax: [1, 4, 8, 10], rus: [2, 9, 11, 6] },
+  texts: {
+    columnFormNote: "射撃／白兵の戦闘力は半分",
+    hqDeath: { title: "連合軍の勝利", text: "カール12世が戦死した。王の冒険はデュナ川の岸辺で終わり、スウェーデン軍は川向こうへ退いていった。" },
+    foeGone: "戦場に連合軍の中隊は残っていない。",
+    sweGone: { title: "連合軍の勝利", text: "スウェーデン軍の上陸部隊は壊滅した。リガの包囲は続く。" },
+  },
+  blizzardFrom: 99, // 吹雪はない（7月の戦い）。エンジンの吹雪判定を無効化する番兵値
+  smokeAt: { col: 18, row: 22 }, // クレーマースホフ砲台の砲煙
   smokeTurns: 3, // このターンまで、煙幕で連合軍の射撃・砲撃が上陸地帯に不利
   bridgeTurn: 20, // このターンに浮橋が完成し、残りのスウェーデン騎兵が渡る
   holdRow: 22, // 連合軍歩兵AIはこの行より下（上陸地帯側）へは進出しない
@@ -65,16 +97,15 @@ const SCENARIO = {
   escapeHexes: [[13, 0], [14, 0], [15, 0]],
   breachRow: 8, // この行以下（row<=8）に達したスウェーデン中隊は支流の線を越えたものとする
   roadRow: 2,   // この行以下（row<=2）に達したスウェーデン中隊は退路に到達したものとする
-  shockThreshold: 26, // 総崩れ判定の動揺閾値（フラウシュタットの20より高い。ザクセン軍は秩序を保って退却した史実とバランス調整による。DESIGN-NOTES §5・§7）
   labels: [
-    { col: 14, row: 1, text: "コブロン（退路）" },
-    { col: 21, row: 5, text: "シュピルヴェ支流" },
-    { col: 9, row: 8, text: "星形堡塁" },
-    { col: 21, row: 12, text: "シュピルヴェ平原" },
-    { col: 12, row: 21, text: "ガラス堡塁" },
-    { col: 14, row: 24, text: "上陸地点クレーマースホフ" },
-    { col: 26, row: 29, text: "リュッツェンホルム島" },
-    { col: 4, row: 28, text: "デュナ川" },
+    { col: 14, row: 1, text: "コブロン（退路）", size: 19 },
+    { col: 21, row: 5, text: "シュピルヴェ支流", size: 18 },
+    { col: 9, row: 8, text: "星形堡塁", size: 18 },
+    { col: 21, row: 12, text: "シュピルヴェ平原", size: 19 },
+    { col: 12, row: 21, text: "ガラス堡塁", size: 18 },
+    { col: 14, row: 24, text: "上陸地点クレーマースホフ", size: 18 },
+    { col: 26, row: 29, text: "リュッツェンホルム島", size: 18 },
+    { col: 4, row: 28, text: "デュナ川", size: 20 },
   ],
   units: (() => {
     const U = [];
@@ -238,12 +269,15 @@ const SCENARIO = {
     add("allied", "gen", "シュタイナウ元帥", 5, 1, { enterTurn: 7, enterCol: 5, enterRow: 1 });
 
     // ===== ロシア軍レプニン隊（支流の後方に受動的な予備。前進しない）=====
+    // guard は「自らの担当ヘックスを守る」指定。受動ユニットがザクセン戦列の
+    // 欠け埋めに名乗りを上げてしまう（移動力0のため到着できず欠けが塞がら
+    // なくなる）事態を防ぐための指定で、戦列の意味ではない（DESIGN-NOTES §4）。
     battalion("allied", "rus-rep1", "ロシア歩兵連隊（レプニン隊）第1大隊", "ロシア第1", rowOf(4, 18, 4), "MPMM",
-      { str: 5, quality: 1, nation: "rus", rus: true, passive: true, cmd: [19, 3] });
+      { str: 5, quality: 1, nation: "rus", rus: true, passive: true, guard: true, cmd: [19, 3] });
     battalion("allied", "rus-rep2", "ロシア歩兵連隊（レプニン隊）第2大隊", "ロシア第2", rowOf(4, 23, 4), "MPMM",
-      { str: 5, quality: 1, nation: "rus", rus: true, passive: true, cmd: [24, 3] });
+      { str: 5, quality: 1, nation: "rus", rus: true, passive: true, guard: true, cmd: [24, 3] });
     battalion("allied", "rus-rep3", "ロシア歩兵連隊（レプニン隊）第3大隊", "ロシア第3", rowOf(5, 20, 4), "MPMM",
-      { str: 5, quality: 1, nation: "rus", rus: true, passive: true, cmd: [22, 4] });
+      { str: 5, quality: 1, nation: "rus", rus: true, passive: true, guard: true, cmd: [22, 4] });
     add("allied", "gen", "レプニン将軍", 27, 3, { nation: "rus", rus: true, passive: true });
     // リュッツェンホルム島の守備隊（立て籠もるロシア兵）
     add("allied", "mus", "島の守備隊第1中隊", 25, 27, { bn: "rus-island", bnName: "リュッツェンホルム守備隊", nation: "rus", rus: true, passive: true });
