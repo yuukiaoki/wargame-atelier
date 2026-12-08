@@ -28,7 +28,7 @@ const SCENARIO = {
   rows: 34,
   maxTurns: 18,
   // --- 共通エンジン（shared/）向けの設定（共通化で追加） ---
-  version: "0.32",
+  version: "0.33",
   foeSide: "russia",
   topSide: "russia",
   worldW: 1176, worldH: 1386,
@@ -107,12 +107,13 @@ const SCENARIO = {
   reserveReleaseRow: 18,             // 分離部隊以外の中隊がこの行以下に達したら予備温存を解く
   artGoal: { col: 11, row: 24 },     // スウェーデン砲兵（4門）の目指す砲撃位置
   hqRefuge: { col: 11, row: 1 },     // ピョートル本隊が退く先（本陣の奥）
+  // size は地名の文字の大きさ（0.33 で書き文字化に合わせて付与）
   labels: [
-    { col: 11, row: 1, text: "ロシア軍本陣" },
-    { col: 6, row: 15, text: "堡塁線" },
-    { col: 21, row: 19, text: "ブディシチの森" },
-    { col: 1, row: 20, text: "ヤコフツィの森" },
-    { col: 13, row: 32, text: "プシカリフカ方面" },
+    { col: 11, row: 1, text: "ロシア軍本陣", size: 20 },
+    { col: 6, row: 15, text: "堡塁線", size: 19 },
+    { col: 21, row: 19, text: "ブディシチの森", size: 18 },
+    { col: 1, row: 20, text: "ヤコフツィの森", size: 18 },
+    { col: 13, row: 32, text: "プシカリフカ方面", size: 18 },
   ],
   units: (() => {
     const U = [];
