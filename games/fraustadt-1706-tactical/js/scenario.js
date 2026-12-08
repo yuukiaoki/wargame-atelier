@@ -17,6 +17,40 @@ const SCENARIO = {
   cols: 30,
   rows: 30,
   maxTurns: 24,
+  // --- 共通エンジン（shared/）向けの設定（共通化で追加） ---
+  version: "0.37",
+  foeSide: "allied",
+  topSide: "allied",
+  worldW: 1446, worldH: 1230,
+  lsPrefix: "fraustadt1706tactical",
+  sideLabels: { sweden: "スウェーデン軍", foe: "ザクセン＝ロシア連合軍" },
+  compassDirs: { normal: ["東", "南", "西", "北"], flipped: ["西", "北", "東", "南"] },
+  worksChar: "o",
+  worksChars: ["o"],
+  theme: { treeFill: "rgba(245,248,250,0.85)", plainStroke: "rgba(140,150,160,0.35)" },
+  orderSfx: { sweden: { sfx: "order", skipSquare: true }, allied: { sfx: "orderPl" } },
+  order2Src: {
+    column: "audio/order-column-allied.mp3?v=20261201-frau1",
+    line: "audio/order-line-allied.mp3?v=20261201-frau1",
+    square: "audio/order-square-allied.mp3?v=20261201-frau1",
+  },
+  assetVer: "20261201-frau1",
+  shockLabel: "連合軍",
+  collapse: { threshold: 20, offset: 19, text: "⚠ 連合軍は総崩れとなった。将校団は統制を失い、兵はフラウシュタットへの街道に殺到し始める。" },
+  hqRefuge: { col: 14, row: 1 },
+  holdLimitRow: 13,
+  flagFamilies: { swe: [0, 3, 5, 7], sax: [1, 4, 8, 10], rus: [2, 9, 11, 6] },
+  snowfx: {
+    maxFlakes: 64, calmBase: 6000, calmVar: 8000, gustBase: 4500, gustVar: 3500,
+    rBase: 0.8, rVar: 1.7, vxBase: 26, vxVar: 30, vyBase: 14, vyVar: 22,
+    aBase: 0.22, aVar: 0.33, spawnBase: 1, spawnExtraProb: 0.6,
+  },
+  texts: {
+    columnFormNote: "射撃／白兵とも戦力半分で可",
+    hqDeath: { title: "連合軍の勝利", text: "レーンスケルドが戦死した。司令官を失ったスウェーデン軍は退いていった。" },
+    foeGone: "戦場に連合軍の中隊は残っていない。",
+    sweGone: { title: "連合軍の勝利", text: "スウェーデン軍の中隊は壊滅した。シューレンブルクの陣地は守られた。" },
+  },
   // 地図（行0=上端=史実の東・フラウシュタット方面）。
   // .:平地 r:街道 V:村落 w:林・茂み m:凍った湿地 o:障害物（逆茂木）
   map: [

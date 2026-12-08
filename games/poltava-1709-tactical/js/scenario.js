@@ -27,6 +27,40 @@ const SCENARIO = {
   cols: 24,
   rows: 34,
   maxTurns: 18,
+  // --- 共通エンジン（shared/）向けの設定（共通化で追加） ---
+  version: "0.32",
+  foeSide: "russia",
+  topSide: "russia",
+  worldW: 1176, worldH: 1386,
+  lsPrefix: "poltava1709tactical",
+  sideLabels: { sweden: "スウェーデン軍", foe: "ロシア軍" },
+  compassDirs: { normal: ["南", "西", "北", "東"], flipped: ["北", "東", "南", "西"] },
+  worksChar: "t",
+  worksChars: ["t", "B"],
+  theme: { treeFill: "rgba(126,166,96,0.9)", plainStroke: "rgba(148,138,88,0.4)" },
+  orderSfx: { sweden: { sfx: "order", skipSquare: true } },
+  assetVer: "20261201-tac19",
+  shockEnabled: false,
+  shockLabel: "ロシア軍",
+  collapse: { threshold: 22, offset: 21, text: "⚠ ロシア軍は総崩れとなった。" },
+  unitArt: {
+    inf: { sweden: "images/carolean-march.webp", russia: "images/russian-line.webp" },
+    art: { sweden: "images/artillery-battery.webp", russia: "images/russian-artillery.webp" },
+    cav: { sweden: "images/cavalry-charge.webp", russia: "images/russian-cavalry.webp" },
+  },
+  unitArtAlt: {
+    "images/carolean-march.webp": "行進するカロリン兵",
+    "images/russian-line.webp": "堡塁線の前で戦列を組むロシア銃兵",
+    "images/artillery-battery.webp": "砲撃するスウェーデン砲兵",
+    "images/russian-artillery.webp": "砲撃するロシア砲兵",
+    "images/cavalry-charge.webp": "突撃するスウェーデン騎兵",
+    "images/russian-cavalry.webp": "ロシア竜騎兵",
+  },
+  texts: {
+    columnFormNote: "射撃／白兵の戦闘力は半分",
+    hqDeath: { title: "ロシア軍の勝利", text: "カール12世が戦死した。王の冒険はポルタヴァの草原で終わり、スウェーデン軍は退いていった。" },
+    foeGone: "戦場にロシア軍の中隊は残っていない。",
+  },
   blizzardFrom: 99, // 吹雪はない（6月の戦い）。エンジンの吹雪判定を無効化する番兵値
   // 地図（行0=上端=史実の南・ロシア軍本陣側）。.:平地（草原） r:街道
   // h:丘陵 w:林 t:野戦築城（本陣） B:堡塁 b:堡塁（未完成）

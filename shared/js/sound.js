@@ -1,4 +1,7 @@
-// ナルヴァ 1700 — 効果音エンジン
+// 戦術級シリーズ共通 — 効果音エンジン（shared/js/sound.js）
+// もとはナルヴァ 1700 の効果音エンジン。ゲームごとの差（保存キー・
+// 相手陣営のID・音声ファイルの版数・第2号令の音源）は SCENARIO の
+// 設定（lsPrefix / foeSide / assetVer / order2Src）から読む。
 // 効果音は Web Audio API で手続き的に合成する（音声ファイルは使わない）。
 // 例外は声と軍楽：号令とゴーポー宣言の叫びは、スウェーデン語・男性の声で
 // 事前生成した小さな音声ファイル（audio/order-*.mp3）を再生し、対戦の
@@ -9,11 +12,21 @@
 // - AudioContext は最初のユーザー操作（pointerdown／開始ボタン）で生成・resume する。
 // - 音が出なくてもゲームが止まらないよう、全処理を try/catch で防御する。
 //   AudioContext が無い環境では全関数が無音で何もしない。
-// - ミュート状態は localStorage に保存する（キー: fraustadt1706tactical.sound、"1"=オン）。
+// - ミュート状態は localStorage に保存する（キー: <作品の lsPrefix>.sound、"1"=オン）。
 (function () {
   "use strict";
 
-  var LS_KEY = "fraustadt1706tactical.sound";
+  // ゲームごとの設定（SCENARIO）。読めない環境では既定値で動く。
+  var CFG_PREFIX = "wargame", CFG_FOE = "russia", CFG_VER = "20261201-tac19", CFG_ORDER2 = null;
+  try {
+    if (typeof SCENARIO !== "undefined" && SCENARIO) {
+      if (SCENARIO.lsPrefix) CFG_PREFIX = SCENARIO.lsPrefix;
+      if (SCENARIO.foeSide) CFG_FOE = SCENARIO.foeSide;
+      if (SCENARIO.assetVer) CFG_VER = SCENARIO.assetVer;
+      if (SCENARIO.order2Src) CFG_ORDER2 = SCENARIO.order2Src;
+    }
+  } catch (e) { /* 設定が読めなくても音響は既定値で続行 */ }
+  var LS_KEY = CFG_PREFIX + ".sound";
   var on = true;
   try {
     var saved = localStorage.getItem(LS_KEY);
@@ -33,7 +46,7 @@
   // 声の音声ファイル（Audio 要素の volume）の両方に、同じ倍率を反映する。
   // 初期値は「中」（倍率0.6。号令が大きすぎるとの指摘を受けた調整値）。
   // 設定は localStorage に保存し、保存できない環境ではその回限りで効く。
-  var VOL_KEY = "fraustadt1706tactical.volume";
+  var VOL_KEY = CFG_PREFIX + ".volume";
   var VOL_STEPS = [0.3, 0.6, 1.0];
   var VOL_NAMES = ["小", "中", "大"];
   var volIdx = 1; // 既定は「中」
@@ -95,10 +108,9 @@
       gapaEl();
       // 軍楽も先読みし、開始ボタンを押した直後から遅れなく流す
       musicEl("sweden");
-      musicEl("allied");
-      orderPlEl("column");
-      orderPlEl("line");
-      orderPlEl("square");
+      musicEl(CFG_FOE);
+      // 第2号令（他陣営の号令）がある作品ではそちらも先読みする
+      if (CFG_ORDER2) { orderPlEl("column"); orderPlEl("line"); orderPlEl("square"); }
     } catch (e) { /* 音響の失敗は無視する */ }
   }
   // 音を鳴らせる状態か（オン、かつ AudioContext が作れるか）
@@ -117,7 +129,7 @@
     var len = Math.floor(ctx.sampleRate * 1.2);
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     var d = noiseBuf.getChannelData(0);
-    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    for (var i = 0; i < len; i++) d[i] = GameRNG.fx() * 2 - 1;
     return noiseBuf;
   }
 
@@ -126,7 +138,7 @@
   function noiseHit(t, dur, type, freq, q, vol) {
     var src = ctx.createBufferSource();
     src.buffer = getNoise();
-    src.playbackRate.value = 0.9 + Math.random() * 0.2;
+    src.playbackRate.value = 0.9 + GameRNG.fx() * 0.2;
     var f = ctx.createBiquadFilter();
     f.type = type;
     f.frequency.value = freq;
@@ -217,13 +229,13 @@
       if (!ready()) return;
       var t = ctx.currentTime;
       for (var i = 0; i < 5; i++) {
-        noiseHit(t + i * 0.055 + Math.random() * 0.02, 0.04, "bandpass",
-          2400 + Math.random() * 800, 5, 0.13);
+        noiseHit(t + i * 0.055 + GameRNG.fx() * 0.02, 0.04, "bandpass",
+          2400 + GameRNG.fx() * 800, 5, 0.13);
       }
       var tc = t + 0.34;
       // 小銃の斉射：鋭い破裂音が少しずつずれて重なる
       for (var j = 0; j < 7; j++) {
-        noiseHit(tc + j * 0.045 + Math.random() * 0.03, 0.07, "highpass", 2600, 0.7, 0.16);
+        noiseHit(tc + j * 0.045 + GameRNG.fx() * 0.03, 0.07, "highpass", 2600, 0.7, 0.16);
       }
       drum(tc + 0.03, 0.55, 120); // 大砲の胴鳴り
       noiseHit(tc + 0.22, 0.06, "highpass", 3000, 0.7, 0.10); // 遅れた一発
@@ -263,8 +275,8 @@
       if (!ready()) return;
       var t = ctx.currentTime;
       for (var i = 0; i < 9; i++) {
-        var tt = t + Math.random() * 0.16 + i * 0.028;
-        noiseHit(tt, 0.09, "highpass", 2400, 0.7, 0.13 + Math.random() * 0.05); // 破裂
+        var tt = t + GameRNG.fx() * 0.16 + i * 0.028;
+        noiseHit(tt, 0.09, "highpass", 2400, 0.7, 0.13 + GameRNG.fx() * 0.05); // 破裂
         noiseHit(tt, 0.16, "bandpass", 900, 0.8, 0.10); // 銃身の響き
       }
       drum(t + 0.05, 0.34, 95); // 低音の反響
@@ -366,7 +378,7 @@
       // 声の層：鋸波の「声」を数本、フォルマント帯のバンドパスへ通す
       var bases = [96, 108, 121, 136, 152];
       for (var i = 0; i < bases.length; i++) {
-        var base = bases[i] * (0.96 + Math.random() * 0.08);
+        var base = bases[i] * (0.96 + GameRNG.fx() * 0.08);
         var o = ctx.createOscillator();
         o.type = "sawtooth";
         o.frequency.setValueAtTime(base * 0.82, t);
@@ -551,8 +563,8 @@
   // 同じ方針で生成：男性声・全大文字・最も高いネイティブテイク・
   // ピッチシフトなし・プレゼンス EQ 強調）。宣言時の合成 warCry は
   // この実声に置き換え、warCry は騎兵突撃用に残す。
-  var ORDER_SRC = { column: "audio/order-column.mp3?v=20261201-frau1", line: "audio/order-line.mp3?v=20261201-frau1" };
-  var GAPA_SRC = "audio/order-gapa.mp3?v=20261201-frau1";
+  var ORDER_SRC = { column: "audio/order-column.mp3?v=" + CFG_VER, line: "audio/order-line.mp3?v=" + CFG_VER };
+  var GAPA_SRC = "audio/order-gapa.mp3?v=" + CFG_VER;
   var orderAudio = {}; // form -> HTMLAudioElement（遅延生成して使い回す）
   var gapaAudio = null; // ゴーポーの叫び用 HTMLAudioElement
   var gapaTried = false;
@@ -581,18 +593,16 @@
     } catch (e) { gapaAudio = null; }
     return gapaAudio;
   }
-  // 連合軍の隊形変更号令（ポーランド語）: 「W kolumnę!」（縦隊へ）／
-  // 「W linię!」（横隊へ）／「W czworobok!」（方陣へ）。声はユーザーが
-  // サンプルから選定した勇壮な男性声で確定。ファイル名は
-  // audio/order-{column,line,square}-allied.mp3 で、将来の差し替えは
-  // 同名ファイルの置き換えだけでよい。
-  var ORDER_PL_SRC = { column: "audio/order-column-allied.mp3?v=20261201-frau1", line: "audio/order-line-allied.mp3?v=20261201-frau1", square: "audio/order-square-allied.mp3?v=20261201-frau1" };
+  // 第2号令（相手陣営の号令。例：フラウシュタットの連合軍ポーランド語
+  // 号令）。音源は SCENARIO.order2Src がある作品だけに存在し、無い作品
+  // では orderPl() は何もしない。ファイル名は作品側の音源指定に従う。
+  var ORDER_PL_SRC = CFG_ORDER2;
   var orderPlAudio = {}; // form -> HTMLAudioElement（遅延生成して使い回す）
   function orderPlEl(form) {
     if (Object.prototype.hasOwnProperty.call(orderPlAudio, form)) return orderPlAudio[form];
     var a = null;
     try {
-      if (typeof Audio !== "undefined" && ORDER_PL_SRC[form]) {
+      if (typeof Audio !== "undefined" && ORDER_PL_SRC && ORDER_PL_SRC[form]) {
         a = new Audio(ORDER_PL_SRC[form]);
         a.preload = "auto";
         a.volume = volMul(); // マスター音量を反映
@@ -623,12 +633,12 @@
       playClip(orderEl(form));
     } catch (e) { /* 再生の失敗は無視する（ゲーム動作に影響させない） */ }
   }
-  // 連合軍の隊形変更号令（ポーランド語）を鳴らす。呼ぶ側（game.js）が
-  // 陣営を判定し、スウェーデン軍の変更では呼ばない。
+  // 第2号令を鳴らす。呼ぶ側（エンジン）が陣営を判定し、第1号令の
+  // 陣営の変更では呼ばない。
   function orderPl(form) {
     try {
       if (!on) return; // サウンド OFF なら鳴らさない
-      if (!ORDER_PL_SRC[form]) return;
+      if (!ORDER_PL_SRC || !ORDER_PL_SRC[form]) return;
       stopOrder(); // 連打時は前の号令を止めて最新だけ鳴らす
       playClip(orderPlEl(form));
     } catch (e) { /* 再生の失敗は無視する（ゲーム動作に影響させない） */ }
@@ -649,7 +659,8 @@
   // 終了時は勝者の軍の曲で、引き分けでは呼ばない。
   // 両曲ともファイフ＋ドラムの合成で書き出した様式作（実在の行進曲の
   // 旋律そのものではない。経緯と出典確認の結果は README に記録）。
-  var MUSIC_SRC = { sweden: "audio/music-sweden.mp3?v=20261201-frau1", allied: "audio/music-allied.mp3?v=20261201-frau1" };
+  var MUSIC_SRC = { sweden: "audio/music-sweden.mp3?v=" + CFG_VER };
+  MUSIC_SRC[CFG_FOE] = "audio/music-" + CFG_FOE + ".mp3?v=" + CFG_VER;
   var musicAudio = {}; // side -> HTMLAudioElement（遅延生成して使い回す）
   var musicTried = {}; // side -> 生成を試みたか
   function musicEl(side) {

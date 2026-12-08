@@ -24,6 +24,43 @@ const SCENARIO = {
   cols: 24,
   rows: 34,
   maxTurns: 30,
+  // --- 共通エンジン（shared/）向けの設定（共通化で追加） ---
+  version: "0.28",
+  foeSide: "russia",
+  topSide: "russia",
+  worldW: 1176, worldH: 1386,
+  lsPrefix: "narva1700tactical",
+  sideLabels: { sweden: "スウェーデン軍", foe: "ロシア軍" },
+  compassDirs: { normal: ["東", "南", "西", "北"], flipped: ["西", "北", "東", "南"] },
+  worksChar: "t",
+  worksChars: ["t"],
+  theme: { treeFill: "rgba(245,248,250,0.85)", plainStroke: "rgba(140,150,160,0.35)" },
+  orderSfx: { sweden: { sfx: "order", skipSquare: true } },
+  assetVer: "20261201-tac19",
+  shockLabel: "ロシア軍",
+  collapse: { threshold: 22, offset: 21, text: "⚠ ロシア軍は総崩れとなった。将校団は統制を失い、兵はカンペルホルム橋へ殺到し始める。" },
+  artGoal: { col: 11, row: 22, hillBonus: 25 },
+  hqRefuge: { col: 5, row: 3 },
+  holdLimitRow: 13,
+  unitArt: {
+    inf: { sweden: "images/carolean-march.webp", russia: "images/russian-line.webp" },
+    art: { sweden: "images/artillery-battery.webp", russia: "images/russian-artillery.webp" },
+    cav: { sweden: "images/cavalry-charge.webp", russia: "images/russian-cavalry.webp" },
+  },
+  unitArtAlt: {
+    "images/carolean-march.webp": "吹雪の中を行進するカロリン兵",
+    "images/russian-line.webp": "環状築城線の前で戦列を組むロシア銃兵",
+    "images/artillery-battery.webp": "砲撃するスウェーデン砲兵",
+    "images/russian-artillery.webp": "砲撃するロシア砲兵",
+    "images/cavalry-charge.webp": "突撃するスウェーデン騎兵",
+    "images/russian-cavalry.webp": "ロシア竜騎兵",
+  },
+  texts: {
+    columnFormNote: "射撃／白兵の戦闘力は半分",
+    hqDeath: { title: "ロシア軍の勝利", text: "カール12世が戦死した。18歳の王の冒険はナルヴァの雪原で終わり、スウェーデン軍は退いていった。" },
+    foeGone: "戦場にロシア軍の中隊は残っていない。",
+    sweGone: { title: "ロシア軍の勝利", text: "スウェーデン救援軍の中隊は壊滅した。ナルヴァの包囲は続く。" },
+  },
   blizzardFrom: 3, // このターン以降、両軍とも吹雪（射撃-1・視界制限）
   // 地図（行0=上端=史実の東岸側）。.:平地 r:街道 h:丘 w:森 t:築城/攻城土塁
   // C:要塞 ~:ナロヴァ川 B:カンペルホルム橋 I:イヴァンゴロド
