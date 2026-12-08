@@ -153,30 +153,83 @@ canvas#map {
   box-shadow: 0 1px 3px rgba(50, 65, 85, 0.14);
 }
 #controls button { font-size: 13px; padding: 5px 9px; }
+/* 0.36：ナルヴァ 0.26 を移植し、各種ボタンを銅板（銅の銘板）風に
+   した。銅色グラデーションに上部の光沢と縦の刷毛目を重ね、縁は
+   inset のベベルで立体感を出す。文字は暗色＋下側に明るい影の
+   text-shadow で彫り込み風にし、四隅の鋲は ::after の
+   radial-gradient で描く（小さい閉じるボタンだけ鋲なし）。
+   配置・大きさ・文言・機能は無変更 */
 button {
   font-size: 15px;
   padding: 8px 16px;
   border-radius: 6px;
-  border: 1px solid #173d68;
-  background: linear-gradient(180deg, #2a63a8, #1d4e89);
-  color: #fff8ea;
+  border: 1px solid #4a2a10;
+  background:
+    linear-gradient(180deg, rgba(255, 240, 210, 0.55) 0%, rgba(255, 240, 210, 0) 48%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(64, 32, 5, 0.04) 2px 4px),
+    linear-gradient(180deg, #eda96e 0%, #d18a44 38%, #ab6c2d 64%, #8a5220 100%);
+  color: #39200a;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 1px 0 rgba(255, 226, 172, 0.65), 0 -1px 1px rgba(48, 24, 3, 0.4);
   cursor: pointer;
-  box-shadow: 0 2px 4px rgba(80, 50, 15, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 234, 192, 0.9),
+    inset 0 -2px 3px rgba(70, 37, 7, 0.55),
+    inset 1px 0 0 rgba(255, 226, 172, 0.4),
+    inset -1px 0 0 rgba(70, 37, 7, 0.4),
+    0 2px 4px rgba(80, 50, 15, 0.3);
+  position: relative;
 }
-button:active { transform: translateY(1px); box-shadow: 0 1px 2px rgba(80, 50, 15, 0.25); }
-button#restart, button#again {
-  background: linear-gradient(180deg, #6d8091, #54687c);
-  border-color: #42536a;
+button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) 3px 3px / 7px 7px no-repeat,
+    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) calc(100% - 3px) 3px / 7px 7px no-repeat,
+    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) 3px calc(100% - 3px) / 7px 7px no-repeat,
+    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) calc(100% - 3px) calc(100% - 3px) / 7px 7px no-repeat;
 }
-button:disabled { opacity: 0.45; cursor: default; transform: none; }
-button#gapa-toggle.armed { background: #a33327; color: #ffe9c9; border-color: #6e1f16; }
+button:hover:not(:disabled) { filter: brightness(1.09) saturate(1.05); }
+button:active {
+  transform: translateY(1px);
+  filter: brightness(0.92);
+  box-shadow:
+    inset 0 2px 6px rgba(52, 27, 4, 0.6),
+    inset 0 -1px 0 rgba(255, 234, 192, 0.35),
+    0 1px 1px rgba(80, 50, 15, 0.3);
+}
+/* 副次ボタン（最初から／もう一度／音オン・オフ／音量）は一段暗い
+   古びたブロンズにして、主ボタンとの階層を付ける */
+button#restart, button#again, button#sound-toggle, button#volume-btn {
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.38) 0%, rgba(255, 236, 200, 0) 48%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 2px, rgba(46, 24, 4, 0.04) 2px 4px),
+    linear-gradient(180deg, #c49a5e 0%, #a37c40 38%, #7d5a29 64%, #5f421e 100%);
+  border-color: #3a2410;
+  color: #2e1c07;
+}
+button:disabled { opacity: 0.45; cursor: default; transform: none; filter: none; }
+/* 突撃の宣言中は熱した赤銅にして、宣言中であることが分かるように
+   する（Gå på と連合軍側の突撃の両方に armed が付く） */
+button#gapa-toggle.armed, button#charge-toggle.armed {
+  background:
+    linear-gradient(180deg, rgba(255, 216, 176, 0.5) 0%, rgba(255, 216, 176, 0) 48%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(50, 10, 2, 0.05) 2px 4px),
+    linear-gradient(180deg, #e07a4e 0%, #bc4f30 40%, #93331f 66%, #6e1f16 100%);
+  border-color: #571a10;
+  color: #ffe9c9;
+  text-shadow: 0 -1px 1px rgba(40, 8, 2, 0.55), 0 1px 0 rgba(255, 196, 140, 0.35);
+}
 button#sound-toggle, button#volume-btn {
   font-size: 12px;
   padding: 3px 9px;
-  background: linear-gradient(180deg, #6d8091, #54687c);
-  border-color: #42536a;
 }
-/* ズームボタン：操作バーから外し、マップ左上に半透明で重ねる */
+/* ズームボタン：操作バーから外し、マップ左上に重ねる
+   （0.36 でナルヴァ 0.26 を移植し、他のボタンと合わせて銅板化した） */
 #zoom-float {
   position: absolute;
   top: 8px;
@@ -193,13 +246,19 @@ button#sound-toggle, button#volume-btn {
   font-size: 19px;
   line-height: 1;
   border-radius: 10px;
-  background: rgba(29, 78, 137, 0.55);
-  border: 1px solid rgba(255, 248, 234, 0.65);
-  color: #fff8ea;
-  box-shadow: 0 2px 6px rgba(50, 65, 85, 0.3);
+  border: 1px solid #4a2a10;
+  background:
+    linear-gradient(180deg, rgba(255, 240, 210, 0.55) 0%, rgba(255, 240, 210, 0) 48%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(64, 32, 5, 0.04) 2px 4px),
+    linear-gradient(180deg, #eda96e 0%, #d18a44 38%, #ab6c2d 64%, #8a5220 100%);
+  color: #39200a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 234, 192, 0.9),
+    inset 0 -2px 3px rgba(70, 37, 7, 0.55),
+    0 2px 6px rgba(50, 65, 85, 0.35);
 }
 #zoom-float button#zoom-fit { font-size: 12px; }
-/* 0.27：フェイズ終了ボタンもズームボタン群の下に同じ半透明スタイルで置く */
+/* フェイズ終了ボタンもズームボタン群の下に置く */
 /* 0.29：ナルヴァ 0.116 と同じく、0.28 で文言を戻したボタンは大きくなって
    誤タップが増えたため、ボタンは記号のみの元の大きさ（46px 四方）に
    戻し、文言はボタンの下に半透明の透け文字ラベルとして表示する。
@@ -209,12 +268,32 @@ button#sound-toggle, button#volume-btn {
   margin-top: -3px;
   text-align: center;
   font-size: 10px;
+  font-weight: bold;
   letter-spacing: 0.06em;
   white-space: nowrap;
-  color: rgba(255, 252, 240, 0.6);
-  text-shadow: 0 1px 3px rgba(20, 30, 45, 0.85), 0 0 6px rgba(20, 30, 45, 0.5);
+  /* 0.36（ナルヴァ 0.27 を移植）：絵図の上では透け文字が読みづらい
+     ため、濃いブロンズの小さな銘板にクリーム色の太字で載せ、
+     はっきり読めるようにした */
+  color: #ffe9c9;
+  background: rgba(43, 26, 10, 0.85);
+  border: 1px solid rgba(237, 169, 110, 0.8);
+  border-radius: 4px;
+  padding: 2px 0;
+  text-shadow: 0 -1px 1px rgba(30, 15, 2, 0.8);
   pointer-events: none;
   user-select: none;
+}
+/* 0.36（ナルヴァ 0.27 を移植）：フェイズ終了ボタンは差し色として
+   一段濃い赤銅の板にし、記号（⏭）をクリーム色で浮かせて、
+   ズームボタンとの区別と可読性を両立させる */
+#zoom-float button#end-phase {
+  background:
+    linear-gradient(180deg, rgba(255, 216, 176, 0.5) 0%, rgba(255, 216, 176, 0) 48%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(50, 10, 2, 0.05) 2px 4px),
+    linear-gradient(180deg, #e07a4e 0%, #bc4f30 40%, #93331f 66%, #6e1f16 100%);
+  border-color: #571a10;
+  color: #ffe9c9;
+  text-shadow: 0 -1px 1px rgba(40, 8, 2, 0.55), 0 1px 0 rgba(255, 196, 140, 0.35);
 }
 /* 方位表示：古典的な北矢印の記号（自作 SVG）を半透明で重ねる。位置は
    game.js の placeCompass() がキャンバス（マップ本体）の表示矩形の
@@ -268,10 +347,20 @@ button#sound-toggle, button#volume-btn {
   right: 6px;
   font-size: 12px;
   padding: 2px 8px;
-  background: linear-gradient(180deg, #6d8091, #54687c);
-  border-color: #42536a;
-  box-shadow: none;
+  /* 0.36（ナルヴァ 0.26 を移植）：副次ボタンと同じ暗いブロンズに
+     する。外側の影は付けない */
+  background:
+    linear-gradient(180deg, rgba(255, 236, 200, 0.38) 0%, rgba(255, 236, 200, 0) 48%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 2px, rgba(46, 24, 4, 0.04) 2px 4px),
+    linear-gradient(180deg, #c49a5e 0%, #a37c40 38%, #7d5a29 64%, #5f421e 100%);
+  border-color: #3a2410;
+  color: #2e1c07;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 234, 192, 0.8),
+    inset 0 -2px 3px rgba(70, 37, 7, 0.5);
 }
+/* 小さい閉じるボタンに四隅の鋲は付けない */
+.panel-close::after { content: none; }
 /* #unit-info はサイドエリア内の .side-panel として表示する（0.27）。
    幅はサイドエリア幅（288px）に一致し、高さはエリアいっぱい */
 #unit-detail { margin: 0; font-size: 14px; line-height: 1.6; }

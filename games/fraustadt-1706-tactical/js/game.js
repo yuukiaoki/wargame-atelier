@@ -2168,20 +2168,20 @@ function showUnitInfo(u, col, row) {
       ? (u.form === "line" ? `横隊（射撃最大${gapaNote ? "・Gå på 可" : ""}${chargeNote ? "・突撃 可" : ""}・旋回遅・側面に弱い）` : u.form === "column" ? `縦隊（移動力+3・難地形に速い・旋回速・射撃／白兵とも戦力半分で可${gapaNote ? "・Gå på 不可" : ""}${chargeNote ? "・突撃 不可" : ""}）` : "方陣（全方向が正面・対騎兵に強い・移動不可・射撃は一面分・砲撃に弱い）")
       : "—";
     el.innerHTML = `<strong>${u.name}</strong>（${sideLabel(u.side)}・${TYPE_NAMES[u.type]}${u.bnName ? "／" + u.bnName : ""}）<br>` +
-      `戦力 ${u.str} / ${u.maxStr}（攻撃時 ${attackStrength(u)}・防御時 ${defenseStrength(u)}${u.type === "mus" ? `・射撃力 ${fireStrength(u, u)}` : ""}）<br>` +
-      `向き：${u.form === "square" ? "なし（方陣は全方向が正面）" : DIR_NAMES[u.face]}／地形：${t.name}／練度：${QUALITY_NAMES[u.quality]}／隊形：${formNote}<br>` +
-      `指揮：${inCommand(u) ? "指揮下（乱れ回復・士気に有利）" : "指揮外（ペナルティなし）"}` +
-      (u.type === "cmd" ? `<br>指揮範囲：自大隊の中隊へ ${cmdRange.bn} ヘックス以内` : u.type === "gen" ? `<br>指揮範囲：全軍へ ${cmdRadiusOf(u)} ヘックス以内` : "") +
-      ((u.disorderTurns || 0) > 0 ? `<br>⚠ 隊形の乱れ ${u.disorderTurns}（攻撃・防御-1${u.side === "sweden" && isInfantry(u) ? "、Gå på 不可" : ""}${u.side === "allied" && isInfantry(u) ? "、突撃 不可" : ""}）` : "") +
-      (u.side === "sweden" && u.type === "cav" && (u.chargeDist || 0) >= 2 ? `<br>楔・密集突撃の勢い：今フェイズ ${u.chargeDist} ヘックス駆けて攻撃+${u.chargeDist >= 3 ? 2 : 1}` : "") +
-      (u.side === state.player && state.phase === state.player ? `<br>移動力：残り ${u.mpLeft}（移動：${u.moved ? "一部使用" : "未使用"}／攻撃：${u.attacked ? "済" : "可"}）　旋回 Q（左）／E（右）・隊形変更 F（歩兵のみ、移動前のみ可＝変更で移動力を使い切る）` : "") +
+      `<strong>戦力</strong> ${u.str} / ${u.maxStr}（攻撃時 ${attackStrength(u)}・防御時 ${defenseStrength(u)}${u.type === "mus" ? `・射撃力 ${fireStrength(u, u)}` : ""}）<br>` +
+      `<strong>向き：</strong>${u.form === "square" ? "なし（方陣は全方向が正面）" : DIR_NAMES[u.face]}／<strong>地形：</strong>${t.name}／<strong>練度：</strong>${QUALITY_NAMES[u.quality]}／<strong>隊形：</strong>${formNote}<br>` +
+      `<strong>指揮：</strong>${inCommand(u) ? "指揮下（乱れ回復・士気に有利）" : "指揮外（ペナルティなし）"}` +
+      (u.type === "cmd" ? `<br><strong>指揮範囲：</strong>自大隊の中隊へ ${cmdRange.bn} ヘックス以内` : u.type === "gen" ? `<br><strong>指揮範囲：</strong>全軍へ ${cmdRadiusOf(u)} ヘックス以内` : "") +
+      ((u.disorderTurns || 0) > 0 ? `<br>⚠ <strong>隊形の乱れ</strong> ${u.disorderTurns}（攻撃・防御-1${u.side === "sweden" && isInfantry(u) ? "、Gå på 不可" : ""}${u.side === "allied" && isInfantry(u) ? "、突撃 不可" : ""}）` : "") +
+      (u.side === "sweden" && u.type === "cav" && (u.chargeDist || 0) >= 2 ? `<br><strong>楔・密集突撃の勢い：</strong>今フェイズ ${u.chargeDist} ヘックス駆けて攻撃+${u.chargeDist >= 3 ? 2 : 1}` : "") +
+      (u.side === state.player && state.phase === state.player ? `<br><strong>移動力：</strong>残り ${u.mpLeft}（移動：${u.moved ? "一部使用" : "未使用"}／攻撃：${u.attacked ? "済" : "可"}）　旋回 Q（左）／E（右）・隊形変更 F（歩兵のみ、移動前のみ可＝変更で移動力を使い切る）` : "") +
       (u.side === "allied" && isEscapeHex(u.col, u.row)
         ? `<br>退路の出口にいる。フェイズ終了時に枠があれば脱出する（今ターン ${state.crossings}/${ESCAPE_CAPACITY}）。` : "");
   } else if (col !== undefined) {
     const t = terrainAt(col, row);
     el.innerHTML = t.cost === Infinity
-      ? `地形：${t.name}（進入不可）`
-      : `地形：${t.name}（移動コスト ${t.cost}、防御ボーナス +${t.def}）`;
+      ? `<strong>地形：</strong>${t.name}（進入不可）`
+      : `<strong>地形：</strong>${t.name}（移動コスト ${t.cost}、防御ボーナス +${t.def}）`;
   }
   refreshFormButtons();
   // サイドパネルの連動：ユニット／地形を表示するときは情報パネルを開き、
@@ -2313,6 +2313,18 @@ const combatFx = [];
 let snowFlakes = null;
 let paperTex = null;
 
+// ---------- 背景の絵図（0.36 でナルヴァ 0.25 を移植） ----------
+// シナリオの地形データから描き出した下絵を水彩の絵図に変換した画像を、
+// 盤面の背景としてワールド座標系に敷く。絵図の地形（街道・村落・
+// 障害物線・林・湿地）はデータのヘックス位置と照合済み（DESIGN-NOTES
+// §24）。読み込み完了までは従来の手続き描画で表示し、読み込めない
+// 環境でも手続き描画にフォールバックする。地形データと判定は無変更。
+const mapPainting = new Image();
+mapPainting.src = "images/map-painting.webp";
+function paintingReady() {
+  return mapPainting.complete && mapPainting.naturalWidth > 0;
+}
+
 function sfx(name, arg) {
   try {
     if (typeof Snd !== "undefined" && Snd && typeof Snd[name] === "function") Snd[name](arg);
@@ -2350,6 +2362,7 @@ const floatFx = [];   // 浮かぶ損害数・「乱れ」・「壊滅」
 const lungeFx = new Map();   // ユニットID → 踏み込み {dx, dy, t0}
 const wobbleFx = new Map();  // ユニットID → 混乱の震えを開始した時刻
 let shakeT0 = -1e9, shakeAmp = 0;
+let bnGlowSelId = null, bnGlowT0 = 0;  // 大隊ハイライトの「咲く」入りの起点（選択中ユニットのIDと選択時刻）
 const SMOKE_MAX = 110, FLOAT_MAX = 14;
 // 風の向き（表示座標）。粉雪・吹雪と同じで、既定表示では画面上（東）へ、
 // 反転時は画面下へ流れる。煙はこの風下へ流す。
@@ -2477,10 +2490,11 @@ function getPaper(w, h) {
   const g = cv.getContext("2d");
   g.fillStyle = "#e6e4da";
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 32; i++) {
     const x = hash2(i, 7, 1) * w, y = hash2(3, i, 2) * h, r = 90 + hash2(i, i, 3) * 190;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, i % 2 === 0 ? "rgba(90,100,120,0.05)" : "rgba(255,255,250,0.06)");
+    // 0.36（ナルヴァ 0.21 を移植）: 3つに1つは暖色（セピア）のウォッシュにし、古地図の紙の色むらを強める
+    grad.addColorStop(0, i % 3 === 0 ? "rgba(150,118,66,0.05)" : i % 2 === 0 ? "rgba(90,100,120,0.05)" : "rgba(255,255,250,0.06)");
     grad.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = grad;
     g.fillRect(x - r, y - r, r * 2, r * 2);
@@ -2694,6 +2708,54 @@ function drawRoads(ctx) {
       }
     }
     ctx.stroke();
+  }
+}
+
+// ---------- 地形の連続描画（0.36 でナルヴァ 0.21 を移植） ----------
+// 林と障害物（逆茂木）の線は、隣接する同種ヘックス同士を視覚的に
+// つなぎ、1ヘックスごとの「スタンプ」ではなく、連続した森・防衛線
+// として読めるようにする。道路と同じく表示座標（dcenter）で結ぶ
+// ため、盤面反転時もそのまま合う。地形データと判定には一切触れない
+// （表示のみの変更）。
+function drawTerrainLinks(ctx) {
+  // 障害物: 隣接する障害物ヘックス同士を土塁の帯でつなぐ
+  ctx.lineCap = "round";
+  for (const [w, col] of [[11, "rgba(122,95,52,0.50)"], [5.5, "rgba(150,120,68,0.55)"]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    for (let r = 0; r < SCENARIO.rows; r++) {
+      for (let c = 0; c < SCENARIO.cols; c++) {
+        if (SCENARIO.map[r][c] !== "o") continue;
+        const a = dcenter(c, r);
+        for (const [nc, nr] of neighbors(c, r)) {
+          if (SCENARIO.map[nr][nc] !== "o") continue;
+          if (key(nc, nr) < key(c, r)) continue;
+          const b = dcenter(nc, nr);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        }
+      }
+    }
+    ctx.stroke();
+  }
+  // 林: 隣接する林ヘックスとの間に木を足し、森がつながって見えるようにする
+  for (let r = 0; r < SCENARIO.rows; r++) {
+    for (let c = 0; c < SCENARIO.cols; c++) {
+      if (SCENARIO.map[r][c] !== "w") continue;
+      const a = dcenter(c, r);
+      for (const [nc, nr] of neighbors(c, r)) {
+        if (SCENARIO.map[nr][nc] !== "w") continue;
+        if (key(nc, nr) < key(c, r)) continue;
+        const b = dcenter(nc, nr);
+        for (let i = 0; i < 2; i++) {
+          const t = 0.38 + i * 0.24 + (hash2(c + nc, r + nr, 130 + i) - 0.5) * 0.1;
+          const px = a.x + (b.x - a.x) * t + (hash2(c, r + nr, 140 + i) - 0.5) * 7;
+          const py = a.y + (b.y - a.y) * t + (hash2(c + nr, r, 150 + i) - 0.5) * 6;
+          drawTree(ctx, px, py, 0.75 + hash2(nc, nr, 160 + i) * 0.3);
+        }
+      }
+    }
   }
 }
 
@@ -3080,19 +3142,32 @@ function drawUnit(ctx, u, now) {
     ctx.stroke();
     ctx.restore();
   }
-  // 連隊旗: 大隊長・将軍は旗竿のある旗、中隊は棒の端に小さな旗。
-  // 中隊の小旗は 0.23 で布を約2倍にし、取り付け位置をバーの左端の
-  // 外側かつ上方へずらした（横隊でバー本体や兵種アイコンと重なって
-  // 見にくかったためのユーザー指示）。指揮官の旗は従来の寸法のまま。
+  // 連隊旗（0.36 でナルヴァ 0.21 を移植し、旗を大隊長へ集約）: 大きな
+  // 連隊旗は大隊長・将軍だけが持ち（ナルヴァに合わせて一回り大きく
+  // した）、大隊所属の中隊は細い小旗（ペナント）に替えた。全体表示で
+  // 戦列が旗の縞模様に見える問題への対処で、史実でも軍旗は大隊単位で
+  // 持つものに近い。大隊に属さない独立ユニット（砲兵など）は従来の
+  // 旗のまま（中隊の小旗は 0.23 で布を約2倍にし、取り付け位置を
+  // バーの左端の外側かつ上方へずらした形を維持する）。
   const spec = flagSpec(u);
   if (u.type === "cmd" || u.type === "gen") {
     ctx.strokeStyle = "#3a2c18";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x, y - 25);
+    ctx.lineTo(x, y - 30);
     ctx.stroke();
-    drawFlagCloth(ctx, x + 1.2, y - 25, 17, 11, spec, u.nation || u.side);
+    drawFlagCloth(ctx, x + 1.2, y - 30, 22, 14, spec, u.nation || u.side);
+  } else if (u.bn) {
+    // 大隊所属中隊の細い小旗: 竿は短く、布は細長いペナントにする
+    const fx = square ? x - 12 : x - bCos * (shapeW / 2 + 3), fy = square ? y - 12 : y - bSin * (shapeW / 2 + 3);
+    ctx.strokeStyle = "#3a2c18";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(fx, fy + 2);
+    ctx.lineTo(fx, fy - 9);
+    ctx.stroke();
+    drawFlagCloth(ctx, fx - 0.5, fy - 14.5, 10.5, 5.5, spec, u.nation || u.side);
   } else {
     const fx = square ? x - 12 : x - bCos * (shapeW / 2 + 3), fy = square ? y - 12 : y - bSin * (shapeW / 2 + 3);
     ctx.strokeStyle = "#3a2c18";
@@ -3235,11 +3310,15 @@ function drawSelectionLabel(ctx) {
   }
   let sy = -1; // 上下は上側を基本とする
   // 引き出し線の幾何：ユニットの斜めの縁を起点に、斜めへ伸ばして
-  // 水平に折れ、ラベルの脇（縦中央）へつなぐ
+  // 水平に折れ、ラベルの脇（縦中央）へつなぐ。0.36 ではナルヴァ
+  // 0.22 を移植し、各区間を長くしてラベルをユニットからさらに
+  // 離した（ラベルの近い側の端まで横 約48→72、縦の中心まで
+  // 約28→44）。横隊で横に並んだときに、隣のユニットのカウンター
+  // や旗へラベルが重ならないようにするため
   const geom = (gsx, gsy) => {
-    const sxp = x + gsx * 16, syp = y + gsy * 10; // 線の起点（ユニットの縁）
-    const ex = sxp + gsx * 18, ey = syp + gsy * 18; // 折れ点
-    const bx = gsx > 0 ? ex + 14 : ex - 14 - bw; // ラベルの左端
+    const sxp = x + gsx * 18, syp = y + gsy * 12; // 線の起点（ユニットの縁）
+    const ex = sxp + gsx * 32, ey = syp + gsy * 32; // 折れ点
+    const bx = gsx > 0 ? ex + 22 : ex - 22 - bw; // ラベルの左端
     const by = ey - bh / 2; // ラベルの上端（折れ点の高さに縦中央を合わせる）
     return { sxp, syp, ex, ey, bx, by };
   };
@@ -3458,36 +3537,62 @@ function draw(now) {
     const sd = 1 - shAge / 380;
     ctx.translate(Math.sin(shAge * 0.09) * shakeAmp * sd, Math.cos(shAge * 0.113) * shakeAmp * 0.7 * sd);
   }
+  // 背景の絵図（0.36 でナルヴァ 0.25 を移植）: 読み込み済みなら
+  // ワールド全面に敷く。盤面反転時は dcenter と同じ点対称（中心に
+  // 対する180°回転）で描き、地形の位置が反転表示のヘックスと
+  // 一致するようにする
+  const usePainting = paintingReady();
+  if (usePainting) {
+    ctx.save();
+    if (flipped) {
+      ctx.translate(WORLD_W / 2, WORLD_H / 2);
+      ctx.rotate(Math.PI);
+      ctx.translate(-WORLD_W / 2, -WORLD_H / 2);
+    }
+    ctx.drawImage(mapPainting, 0, 0, WORLD_W, WORLD_H);
+    ctx.restore();
+  }
   for (let r = 0; r < SCENARIO.rows; r++) {
     for (let c = 0; c < SCENARIO.cols; c++) {
       const { x, y } = dcenter(c, r);
-      const t = terrainAt(c, r);
-      hexPath(ctx, x, y, HEX_SIZE - 1);
-      ctx.fillStyle = t.color;
-      ctx.fill();
-      const v = hash2(c, r, 90);
-      hexPath(ctx, x, y, HEX_SIZE - 1);
-      ctx.fillStyle = v > 0.5
-        ? `rgba(255,255,252,${(v - 0.5) * 0.10})`
-        : `rgba(80,90,110,${(0.5 - v) * 0.10})`;
-      ctx.fill();
-      ctx.strokeStyle = "rgba(90,95,100,0.45)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
       const ch = SCENARIO.map[r][c];
-      if (flipped) {
-        // 装飾の向きも盤面に合わせて180°回す（逆茂木の向きなど）
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.PI);
-        drawDecor(ctx, ch, 0, 0, c, r);
-        ctx.restore();
-      } else {
-        drawDecor(ctx, ch, x, y, c, r);
+      if (!usePainting) {
+        const t = terrainAt(c, r);
+        hexPath(ctx, x, y, HEX_SIZE - 1);
+        ctx.fillStyle = t.color;
+        ctx.fill();
+        const v = hash2(c, r, 90);
+        hexPath(ctx, x, y, HEX_SIZE - 1);
+        ctx.fillStyle = v > 0.5
+          ? `rgba(255,255,252,${(v - 0.5) * 0.10})`
+          : `rgba(80,90,110,${(0.5 - v) * 0.10})`;
+        ctx.fill();
+      }
+      // ヘックス線（0.36 でナルヴァ 0.21／0.26 を移植）: 細く薄くして
+      // 盤面が「絵図」として読めるようにしつつ、絵図の上でも格子が
+      // きちんと読める濃さ（不透明度 0.38・幅 1.1）で重ねる
+      hexPath(ctx, x, y, HEX_SIZE - 1);
+      ctx.strokeStyle = "rgba(90,95,100,0.38)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      if (!usePainting) {
+        if (flipped) {
+          // 装飾の向きも盤面に合わせて180°回す（逆茂木の向きなど）
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.PI);
+          drawDecor(ctx, ch, 0, 0, c, r);
+          ctx.restore();
+        } else {
+          drawDecor(ctx, ch, x, y, c, r);
+        }
       }
     }
   }
-  drawRoads(ctx);
+  if (!usePainting) {
+    drawTerrainLinks(ctx);
+    drawRoads(ctx);
+  }
   // 行動済みユニットのヘクスを薄く暗くする（地形・道路の後、ハイライト
   // 類より前に描くので、ハイライトとユニット自体の見た目は損なわない。
   // 「行動済み」の定義は drawUnit の done と同じ＝自軍フェイズで、攻撃済み
@@ -3598,6 +3703,92 @@ function draw(now) {
       ctx.lineWidth = 2.2;
       ctx.stroke();
     }
+  }
+  // 大隊ハイライト（0.36 でナルヴァ 0.22〜0.24 を移植。シルエット
+  // 方式＋赤系＋太い輪郭）: 大隊所属のユニットを選ぶと、その大隊の
+  // ヘックス群を「1つの塊」として浮かび上がらせる。
+  // 塗りは所属ヘックス全部を1つのパスにまとめて1回で塗る一様な
+  // 朱赤のウォッシュにし（重なる部分も二重に濃くならない）、輪郭は
+  // 大隊の外周だけ（隣のヘックスが同じ大隊に属さない辺だけ）を
+  // 引く。大隊長から各中隊へは淡い指揮線を引いて一体感を補う。
+  // 明滅は塊全体に一体で適用する：周期は約3秒、レイズドコサインに
+  // smoothstep を重ねたイーズで「ふわっと膨らんでふわっと引く」
+  // 呼吸にする。振幅は塗り 0.06〜0.35・輪郭（本線）0.32〜0.90・
+  // ハロー 0.05〜0.17・指揮線 0.16〜0.30、輪郭は本線の幅9・ハロー
+  // の幅22。色は塗りが朱赤、指揮線は淡い赤、ハローは鮮やかな赤、
+  // 本線は深紅（ナルヴァ 0.24 で金系から赤系へ変えた配色のまま）。
+  // 選択した瞬間は約0.75秒だけ強めに光る「咲く」入りを付け、その後
+  // ゆっくりした明滅に落ち着く。選択中のみ・所属ヘックスだけの
+  // 処理なので描画負荷は小さい。
+  if (state.selected && state.selected.bn && onMap(state.selected)) {
+    const bn = state.selected.bn;
+    if (bnGlowSelId !== state.selected.id) { bnGlowSelId = state.selected.id; bnGlowT0 = now; }
+    const members = [];
+    for (const u of state.units) if (onMap(u) && u.bn === bn) members.push(u);
+    const ph = ((now - bnGlowT0) % 3000) / 3000; // 明滅の位相（約3秒周期）
+    const sw = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2); // 0→1→0（両端で水平になる波）
+    const ease = sw * sw * (3 - 2 * sw); // smoothstep で滞留感（メリハリ）を強める
+    const bt = (now - bnGlowT0) / 750; // 「咲く」入りの経過（750ms）
+    const bb = bt < 1 ? 1 - bt : 0;
+    const bloom = bb * bb * (3 - 2 * bb); // 入り始めに強く、なめらかに消える
+    const pts = members.map(u => dcenter(u.col, u.row));
+    const ctrKey = (px, py) => Math.round(px * 4) + "," + Math.round(py * 4);
+    const ctrSet = new Set(pts.map(p => ctrKey(p.x, p.y)));
+    const cornerOf = (p, i, size) => {
+      const a = Math.PI / 180 * (60 * i - 30); // hexPath と同じ角の置き方
+      return { x: p.x + size * Math.cos(a), y: p.y + size * Math.sin(a) };
+    };
+    ctx.save();
+    // 塗り：和集合を1つのパスにまとめて1回で塗る
+    ctx.beginPath();
+    for (const p of pts) {
+      for (let i = 0; i < 6; i++) {
+        const c = cornerOf(p, i, HEX_SIZE + 0.6); // 隣との間に隙間が出ないよう少しだけ大きく
+        if (i === 0) ctx.moveTo(c.x, c.y); else ctx.lineTo(c.x, c.y);
+      }
+      ctx.closePath();
+    }
+    ctx.fillStyle = `rgba(255,64,44,${0.06 + ease * 0.29 + bloom * 0.15})`; // 塗り（朱赤）
+    ctx.fill();
+    // 指揮線：大隊長から各中隊へ（淡く、明滅に連動させる）
+    const cmd = members.find(u => u.type === "cmd");
+    if (cmd && members.length > 1) {
+      const cp = dcenter(cmd.col, cmd.row);
+      ctx.beginPath();
+      for (const u of members) {
+        if (u === cmd) continue;
+        const p = dcenter(u.col, u.row);
+        ctx.moveTo(cp.x, cp.y);
+        ctx.lineTo(p.x, p.y);
+      }
+      ctx.strokeStyle = `rgba(255,140,115,${0.16 + ease * 0.14 + bloom * 0.12})`; // 指揮線（淡い赤）
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+    // 輪郭：外周の辺だけを集める（辺の向こう側に同大隊のヘックスが
+    // あれば内側の辺なので引かない）。表示座標上で幾何的に判定する
+    // ので、盤面反転時でもそのまま合う
+    ctx.beginPath();
+    for (const p of pts) {
+      for (let e = 0; e < 6; e++) {
+        const c1 = cornerOf(p, e, HEX_SIZE);
+        const c2 = cornerOf(p, (e + 1) % 6, HEX_SIZE);
+        const nx = c1.x + c2.x - p.x, ny = c1.y + c2.y - p.y; // その辺の向こう側にある隣ヘックスの中心
+        if (ctrSet.has(ctrKey(nx, ny))) continue;
+        ctx.moveTo(c1.x, c1.y);
+        ctx.lineTo(c2.x, c2.y);
+      }
+    }
+    ctx.lineCap = "round"; // 辺同士の継ぎ目を丸くして外周をなめらかに見せる
+    ctx.strokeStyle = `rgba(255,70,45,${0.05 + ease * 0.12 + bloom * 0.15})`; // ハロー（太く淡く、鮮やかな赤）
+    ctx.lineWidth = 22;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(198,24,18,${0.32 + ease * 0.58 + bloom * 0.10})`; // 本線（深紅）
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    ctx.restore();
+  } else if (bnGlowSelId !== null) {
+    bnGlowSelId = null; // 選択が外れたら次回の選択でまた「咲く」入りを出す
   }
   for (const u of state.units) {
     if (!onMap(u)) continue;
