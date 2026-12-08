@@ -6,7 +6,13 @@ html, body { height: 100%; }
 body {
   margin: 0;
   font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-  background: linear-gradient(180deg, #e9edf2 0%, #d8dee6 100%);
+  /* 表示改善（2026-12-08）：画面全体を「机の天板」に見立て、地図を
+     その上に広げた世界観に統一した。ページ側は濃い木目の机、
+     キャンバス内の盤面外も同じ机の質感（engine.js の getDesk）で
+     描き、冷たい青灰色の余白をやめた */
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 2px, rgba(255, 235, 200, 0.02) 2px 5px),
+    linear-gradient(180deg, #54402a 0%, #42311e 55%, #372818 100%);
   color: #232a33;
   /* 0.112：画面固定レイアウト。ページ自体はスクロールさせず、全体を
      ビューポートの高さに収める。マップ内のパン／ピンチは canvas の
@@ -34,23 +40,24 @@ header h1 {
   font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
   font-size: 19px;
   letter-spacing: 0.14em;
-  color: #26313f;
+  color: #e9dfc8;
 }
 header h1 .h1-main {
   font-family: Georgia, "Times New Roman", "Hiragino Mincho ProN", "Yu Mincho", serif;
   font-weight: 700;
   letter-spacing: 0.16em;
-  color: #1d3557;
+  color: #f2e7c9;
+  text-shadow: 0 1px 2px rgba(20, 12, 2, 0.6);
 }
 header h1 .h1-jp {
   font-size: 13px;
   letter-spacing: 0.12em;
-  color: #54687c;
+  color: #cdbd97;
 }
 header h1 .h1-ver {
   font-size: 12px;
   letter-spacing: 0.08em;
-  color: #8a97a5;
+  color: #a08c62;
 }
 header h1::before {
   content: "戦";
@@ -136,10 +143,11 @@ canvas#map {
   height: 100%;
   box-sizing: border-box;
   display: block;
-  background: #dde3e8;
-  border: 2px solid #5d6a7a;
+  /* 表示改善（2026-12-08）：机の天板の色に合わせた濃い茶の地と縁 */
+  background: #3d2c19;
+  border: 2px solid #2e2010;
   border-radius: 6px;
-  box-shadow: 0 3px 10px rgba(50, 65, 85, 0.25);
+  box-shadow: 0 6px 24px rgba(15, 8, 2, 0.55);
   touch-action: none;
 }
 /* 操作バー：マップ直下の細いバー。ボタンは小さく詰める */
@@ -156,82 +164,72 @@ canvas#map {
   box-shadow: 0 1px 3px rgba(50, 65, 85, 0.14);
 }
 #controls button { font-size: 13px; padding: 5px 9px; }
-/* 0.26：各種ボタンを銅板（銅の銘板）風にした。銅色グラデーションに
-   上部の光沢と縦の刷毛目を重ね、縁は inset のベベルで立体感を出す。
-   文字は暗色＋下側に明るい影の text-shadow で彫り込み風にし、
-   四隅の鋲は ::after の radial-gradient で描く（小さい閉じる
-   ボタンだけ鋲なし）。配置・大きさ・文言・機能は無変更 */
+/* 0.26：各種ボタンを銅板（銅の銘板）風にした（経緯は DESIGN-NOTES
+   参照）。
+   表示改善（2026-12-08）：銅板は画面で最も色が濃く、淡い水彩の
+   絵図より主役になってしまうとの指摘を受け、銅板は「フェイズ
+   終了」ボタン（#end-phase）だけに残し、他のボタンはすべて
+   「紙に墨で書いた札」の平たい様式に変えた。無効状態は透明度で
+   薄めるのをやめ、地と文字のコントラストで判読できる色にした。
+   あわせて既定の余白と文字を少し詰め、スマホで操作部が画面を
+   占めすぎないようにした。配置・文言・機能は無変更 */
 button {
-  font-size: 15px;
-  padding: 8px 16px;
+  font-size: 14px;
+  padding: 7px 13px;
   border-radius: 6px;
-  border: 1px solid #4a2a10;
-  background:
-    linear-gradient(180deg, rgba(255, 240, 210, 0.55) 0%, rgba(255, 240, 210, 0) 48%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(64, 32, 5, 0.04) 2px 4px),
-    linear-gradient(180deg, #eda96e 0%, #d18a44 38%, #ab6c2d 64%, #8a5220 100%);
-  color: #39200a;
+  border: 1px solid #7d6c4a;
+  background: linear-gradient(180deg, #fffdf4 0%, #f6efdb 55%, #eee3c8 100%);
+  color: #2e2a20;
   font-weight: 700;
   letter-spacing: 0.05em;
-  text-shadow: 0 1px 0 rgba(255, 226, 172, 0.65), 0 -1px 1px rgba(48, 24, 3, 0.4);
+  text-shadow: none;
   cursor: pointer;
   box-shadow:
-    inset 0 1px 0 rgba(255, 234, 192, 0.9),
-    inset 0 -2px 3px rgba(70, 37, 7, 0.55),
-    inset 1px 0 0 rgba(255, 226, 172, 0.4),
-    inset -1px 0 0 rgba(70, 37, 7, 0.4),
-    0 2px 4px rgba(80, 50, 15, 0.3);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(30, 20, 5, 0.28);
   position: relative;
 }
-button::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background:
-    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) 3px 3px / 7px 7px no-repeat,
-    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) calc(100% - 3px) 3px / 7px 7px no-repeat,
-    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) 3px calc(100% - 3px) / 7px 7px no-repeat,
-    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) calc(100% - 3px) calc(100% - 3px) / 7px 7px no-repeat;
-}
-button:hover:not(:disabled) { filter: brightness(1.09) saturate(1.05); }
+button:hover:not(:disabled) { filter: brightness(1.04); }
 button:active {
   transform: translateY(1px);
-  filter: brightness(0.92);
+  filter: brightness(0.97);
   box-shadow:
-    inset 0 2px 6px rgba(52, 27, 4, 0.6),
-    inset 0 -1px 0 rgba(255, 234, 192, 0.35),
-    0 1px 1px rgba(80, 50, 15, 0.3);
+    inset 0 1px 4px rgba(80, 64, 30, 0.35),
+    0 0 1px rgba(30, 20, 5, 0.2);
 }
-/* 副次ボタン（最初から／もう一度／音オン・オフ／音量）は一段暗い
-   古びたブロンズにして、主ボタンとの階層を付ける */
+/* 副次ボタン（最初から／もう一度／音オン・オフ／音量）は一段
+   落ち着いた紙色にして、主ボタンとの階層を付ける */
 button#restart, button#again, button#sound-toggle, button#volume-btn {
-  background:
-    linear-gradient(180deg, rgba(255, 236, 200, 0.38) 0%, rgba(255, 236, 200, 0) 48%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 2px, rgba(46, 24, 4, 0.04) 2px 4px),
-    linear-gradient(180deg, #c49a5e 0%, #a37c40 38%, #7d5a29 64%, #5f421e 100%);
-  border-color: #3a2410;
-  color: #2e1c07;
+  background: linear-gradient(180deg, #f5f2e7 0%, #eae4d0 100%);
+  border-color: #8a7f63;
+  color: #3a362b;
 }
-button:disabled { opacity: 0.45; cursor: default; transform: none; filter: none; }
-/* 突撃の宣言中は熱した赤銅にして、宣言中であることが分かるように
-   する（Gå på とロシア側の突撃の両方に armed が付く） */
+/* 無効状態：薄くせず、地・文字とも判読できる色で示す */
+button:disabled {
+  background: #e7e1cd;
+  border-color: #a2987c;
+  color: #57534a;
+  opacity: 1;
+  cursor: default;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+/* 突撃の宣言中は平たい濃赤の札にして、宣言中であることが
+   分かるようにする（Gå på とロシア側の突撃の両方に armed が付く） */
 button#gapa-toggle.armed, button#charge-toggle.armed {
-  background:
-    linear-gradient(180deg, rgba(255, 216, 176, 0.5) 0%, rgba(255, 216, 176, 0) 48%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(50, 10, 2, 0.05) 2px 4px),
-    linear-gradient(180deg, #e07a4e 0%, #bc4f30 40%, #93331f 66%, #6e1f16 100%);
+  background: linear-gradient(180deg, #b4452c 0%, #93331f 100%);
   border-color: #571a10;
   color: #ffe9c9;
-  text-shadow: 0 -1px 1px rgba(40, 8, 2, 0.55), 0 1px 0 rgba(255, 196, 140, 0.35);
+  text-shadow: 0 1px 1px rgba(40, 8, 2, 0.5);
 }
 button#sound-toggle, button#volume-btn {
   font-size: 12px;
   padding: 3px 9px;
 }
 /* ズームボタン：操作バーから外し、マップ左上に重ねる
-   （0.26 で他のボタンと合わせて銅板化した） */
+   （0.26 で他のボタンと合わせて銅板化したが、表示改善
+   （2026-12-08）で他のボタンと同じ紙の札に戻した） */
 #zoom-float {
   position: absolute;
   top: 8px;
@@ -248,16 +246,12 @@ button#sound-toggle, button#volume-btn {
   font-size: 19px;
   line-height: 1;
   border-radius: 10px;
-  border: 1px solid #4a2a10;
-  background:
-    linear-gradient(180deg, rgba(255, 240, 210, 0.55) 0%, rgba(255, 240, 210, 0) 48%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(64, 32, 5, 0.04) 2px 4px),
-    linear-gradient(180deg, #eda96e 0%, #d18a44 38%, #ab6c2d 64%, #8a5220 100%);
-  color: #39200a;
+  border: 1px solid #7d6c4a;
+  background: linear-gradient(180deg, #fffdf4 0%, #eee3c8 100%);
+  color: #2e2a20;
   box-shadow:
-    inset 0 1px 0 rgba(255, 234, 192, 0.9),
-    inset 0 -2px 3px rgba(70, 37, 7, 0.55),
-    0 2px 6px rgba(50, 65, 85, 0.35);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    0 2px 6px rgba(20, 12, 2, 0.4);
 }
 #zoom-float button#zoom-fit { font-size: 12px; }
 /* 0.114：フェイズ終了ボタンもズームボタン群の下に同じ半透明スタイルで置く */
@@ -283,17 +277,35 @@ button#sound-toggle, button#volume-btn {
   pointer-events: none;
   user-select: none;
 }
-/* 0.27：フェイズ終了ボタンは差し色として一段濃い赤銅の板にし、
-   記号（⏭）をクリーム色で浮かせて、ズームボタンとの区別と
-   可読性を両立させる */
+/* フェイズ終了ボタン：表示改善（2026-12-08）で銅板はこのボタン
+   だけに残した。0.27 の赤銅の板から、0.26 の銅板（銅色グラデー
+   ション＋光沢＋刷毛目＋四隅の鋲）に戻し、記号（⏭）は彫り込み
+   風の暗色文字で載せる。下の銘板ラベル（#end-phase-label）と
+   合わせ、画面の中で唯一の金属の差し色として働かせる */
 #zoom-float button#end-phase {
   background:
-    linear-gradient(180deg, rgba(255, 216, 176, 0.5) 0%, rgba(255, 216, 176, 0) 48%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(50, 10, 2, 0.05) 2px 4px),
-    linear-gradient(180deg, #e07a4e 0%, #bc4f30 40%, #93331f 66%, #6e1f16 100%);
-  border-color: #571a10;
-  color: #ffe9c9;
-  text-shadow: 0 -1px 1px rgba(40, 8, 2, 0.55), 0 1px 0 rgba(255, 196, 140, 0.35);
+    linear-gradient(180deg, rgba(255, 240, 210, 0.55) 0%, rgba(255, 240, 210, 0) 48%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 2px, rgba(64, 32, 5, 0.04) 2px 4px),
+    linear-gradient(180deg, #eda96e 0%, #d18a44 38%, #ab6c2d 64%, #8a5220 100%);
+  border-color: #4a2a10;
+  color: #39200a;
+  text-shadow: 0 1px 0 rgba(255, 226, 172, 0.65), 0 -1px 1px rgba(48, 24, 3, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 234, 192, 0.9),
+    inset 0 -2px 3px rgba(70, 37, 7, 0.55),
+    0 2px 6px rgba(20, 12, 2, 0.45);
+}
+#zoom-float button#end-phase::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) 3px 3px / 7px 7px no-repeat,
+    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) calc(100% - 3px) 3px / 7px 7px no-repeat,
+    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) 3px calc(100% - 3px) / 7px 7px no-repeat,
+    radial-gradient(circle, #ffedb8 0 1px, #c98a42 2px, #5e3410 3px, rgba(0, 0, 0, 0) 3.6px) calc(100% - 3px) calc(100% - 3px) / 7px 7px no-repeat;
 }
 /* 方位表示：古典的な北矢印の記号（自作 SVG）を半透明で重ねる。位置は
    game.js の placeCompass() がキャンバス（マップ本体）の表示矩形の
@@ -347,19 +359,13 @@ button#sound-toggle, button#volume-btn {
   right: 6px;
   font-size: 12px;
   padding: 2px 8px;
-  /* 0.26：副次ボタンと同じ暗いブロンズにする。外側の影は付けない */
-  background:
-    linear-gradient(180deg, rgba(255, 236, 200, 0.38) 0%, rgba(255, 236, 200, 0) 48%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 2px, rgba(46, 24, 4, 0.04) 2px 4px),
-    linear-gradient(180deg, #c49a5e 0%, #a37c40 38%, #7d5a29 64%, #5f421e 100%);
-  border-color: #3a2410;
-  color: #2e1c07;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 234, 192, 0.8),
-    inset 0 -2px 3px rgba(70, 37, 7, 0.5);
+  /* 表示改善（2026-12-08）：副次ボタンと同じ紙の札にする。
+     外側の影は付けない */
+  background: linear-gradient(180deg, #f5f2e7 0%, #eae4d0 100%);
+  border-color: #8a7f63;
+  color: #3a362b;
+  box-shadow: none;
 }
-/* 小さい閉じるボタンに四隅の鋲は付けない */
-.panel-close::after { content: none; }
 /* #unit-info はサイドエリア内の .side-panel として表示する（0.114）。
    幅はサイドエリア幅（288px）に一致し、高さはエリアいっぱい */
 #unit-detail { margin: 0; font-size: 14px; line-height: 1.6; }

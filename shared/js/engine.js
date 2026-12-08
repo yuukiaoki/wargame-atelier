@@ -1845,6 +1845,12 @@ const view = { k: 1, tx: 0, ty: 0, fit: true, fitK: 1 };
 const VIEW_MIN = 0.5, VIEW_MAX = 2.5; // フィット倍率に対する相対範囲
 function viewMinK() { return view.fitK * VIEW_MIN; }
 function viewMaxK() { return view.fitK * VIEW_MAX; }
+// ズーム段階に応じた詳細表示（表示改善・2026-12-08）：ユニットの
+// 向きの楔と戦力バッジは、全体表示（フィット付近）では隠し、
+// 拡大したときだけ出す。全体表示では矢印と数字が全ユニットに
+// 付いて「模様」として最も目立ってしまう問題への対処で、閾値は
+// フィット倍率の1.25倍（ズームイン操作1回分で出る程度）。
+function detailZoom() { return view.k >= view.fitK * 1.25; }
 // ---------- 視点反転（0.115） ----------
 // 既定表示で上端に展開する軍（本作ではロシア軍）をプレイヤーが指揮する
 // 場合、盤面を180°反転して表示し、自軍が常に画面下側にいて上方向へ進む
@@ -2468,6 +2474,50 @@ function getPaper(w, h) {
   paperTex = cv;
   return cv;
 }
+// ---------- 机の天板（表示改善・2026-12-08） ----------
+// キャンバスの盤面外（レターボックス余白）は、冷たい青灰色の無地を
+// やめ、木目の机の天板として描く。地図を机に広げた世界観にし、
+// 盤面（紙）の影も落とす。キャンバス実寸ごとに生成して使い回す。
+let deskTex = null, deskTexW = 0, deskTexH = 0;
+function getDesk(w, h) {
+  if (deskTex && deskTexW === w && deskTexH === h) return deskTex;
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  const g = cv.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, "#5d4630");
+  grad.addColorStop(0.5, "#4e3a26");
+  grad.addColorStop(1, "#41301e");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  // 木目：横方向にうねる濃淡の線
+  for (let i = 0; i < 130; i++) {
+    const y0 = hash2(i, 31, 7) * h;
+    const amp = 2 + hash2(i, 17, 8) * 5;
+    const dark = i % 3 !== 0;
+    g.strokeStyle = dark
+      ? `rgba(30,20,10,${0.05 + hash2(i, 3, 9) * 0.08})`
+      : `rgba(214,178,128,${0.04 + hash2(i, 5, 10) * 0.05})`;
+    g.lineWidth = 0.8 + hash2(i, 7, 11) * 1.6;
+    g.beginPath();
+    for (let x = 0; x <= w; x += 26) {
+      const yy = y0 + Math.sin((x / Math.max(1, w)) * Math.PI * (1.5 + hash2(i, 11, 12) * 2) + i) * amp;
+      if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
+    }
+    g.stroke();
+  }
+  // 板の継ぎ目（縦の暗線＋脇の明線）
+  const seams = 3 + Math.floor(hash2(7, 7, 13) * 2);
+  for (let i = 1; i <= seams; i++) {
+    const x = (w / (seams + 1)) * i + (hash2(i, 21, 14) - 0.5) * 40;
+    g.fillStyle = "rgba(24,15,6,0.35)";
+    g.fillRect(x, 0, 1.6, h);
+    g.fillStyle = "rgba(220,185,135,0.10)";
+    g.fillRect(x + 1.6, 0, 1, h);
+  }
+  deskTex = cv; deskTexW = w; deskTexH = h;
+  return cv;
+}
 function hexPath(ctx, x, y, size) {
   ctx.beginPath();
   for (let i = 0; i < 6; i++) {
@@ -2512,14 +2562,14 @@ function drawHillDecor(ctx, x, y, c, r) {
     ctx.moveTo(px - w / 2, py + h / 2);
     ctx.quadraticCurveTo(px, py - h, px + w / 2, py + h / 2);
     ctx.closePath();
-    ctx.fillStyle = "rgba(133,118,84,0.55)";
+    ctx.fillStyle = (SCENARIO.theme && SCENARIO.theme.hillFill) || "rgba(133,118,84,0.55)";
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(px, py - h * 0.82);
     ctx.quadraticCurveTo(px + w * 0.18, py - h * 0.05, px + w / 2, py + h / 2);
     ctx.lineTo(px, py + h / 2);
     ctx.closePath();
-    ctx.fillStyle = "rgba(96,84,55,0.35)";
+    ctx.fillStyle = (SCENARIO.theme && SCENARIO.theme.hillShade) || "rgba(96,84,55,0.35)";
     ctx.fill();
   }
 }
@@ -2577,11 +2627,11 @@ function drawWorksDecor(ctx, x, y, c, r) {
   // 土塁
   ctx.beginPath();
   ctx.ellipse(x, y - 2, 12, 9, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(122,95,52,0.75)";
+  ctx.fillStyle = (SCENARIO.theme && SCENARIO.theme.worksFill) || "rgba(122,95,52,0.75)";
   ctx.fill();
   ctx.beginPath();
   ctx.ellipse(x, y - 3, 8, 6, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(146,118,66,0.8)";
+  ctx.fillStyle = (SCENARIO.theme && SCENARIO.theme.worksHi) || "rgba(146,118,66,0.8)";
   ctx.fill();
   // 逆茂木・杭（下＝攻め手側へ向けて）
   ctx.strokeStyle = "#5d4630";
@@ -2655,7 +2705,7 @@ function drawRoads(ctx) {
       if (SCENARIO.map[r][c] === "r") roadSet.add(key(c, r));
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  for (const [w, col] of [[8, "rgba(160,145,105,0.9)"], [5, "#f0e8d2"]]) {
+  for (const [w, col] of [[8, (SCENARIO.theme && SCENARIO.theme.roadEdge) || "rgba(160,145,105,0.9)"], [5, (SCENARIO.theme && SCENARIO.theme.roadFill) || "#f0e8d2"]]) {
     ctx.strokeStyle = col;
     ctx.lineWidth = w;
     ctx.beginPath();
@@ -2682,7 +2732,7 @@ function drawRoads(ctx) {
 function drawTerrainLinks(ctx) {
   // 築城線: 隣接する築城ヘックス同士を土塁の帯でつなぐ
   ctx.lineCap = "round";
-  for (const [w, col] of [[11, "rgba(122,95,52,0.50)"], [5.5, "rgba(150,120,68,0.55)"]]) {
+  for (const [w, col] of [[11, (SCENARIO.theme && SCENARIO.theme.worksBandA) || "rgba(122,95,52,0.50)"], [5.5, (SCENARIO.theme && SCENARIO.theme.worksBandB) || "rgba(150,120,68,0.55)"]]) {
     ctx.strokeStyle = col;
     ctx.lineWidth = w;
     ctx.beginPath();
@@ -3023,6 +3073,8 @@ function drawUnit(ctx, u, now) {
     rp = { x: ctr.x, y: ctr.y };
     renderPos.set(u.id, rp);
   }
+  // 向きの楔と戦力バッジは拡大時のみ出す（detailZoom のコメント参照）
+  const showDetail = detailZoom();
   let x = rp.x, y = rp.y;
   // 白兵の踏み込み（0.117）: 攻撃したユニットが相手の方向へ少し寄って戻る
   const lg = lungeFx.get(u.id);
@@ -3160,8 +3212,8 @@ function drawUnit(ctx, u, now) {
     ctx.fillText("★", x + 17, y - 10);
   }
   // 向きマーカー（楔）: 正面の軸（頂点方向）を指す。縦隊では棒の先端の先に置く
-  // 方陣は全方向が正面のため楔は付けない
-  if (!square) {
+  // 方陣は全方向が正面のため楔は付けない。全体表示では隠す（表示改善・2026-12-08）
+  if (!square && showDetail) {
     const ca = Math.cos(axis), sa = Math.sin(axis);
     const off = (column ? shapeW : shapeH) / 2 + 8;
     const tipX = x + ca * (off + 6), tipY = y + sa * (off + 6);
@@ -3199,8 +3251,9 @@ function drawUnit(ctx, u, now) {
     ctx.fill();
     ctx.restore();
   }
-  // 戦力バッジ（ヘックス右下の固定位置・最後に描くので棒や旗に隠れない）
-  {
+  // 戦力バッジ（ヘックス右下の固定位置・最後に描くので棒や旗に隠れない）。
+  // 全体表示では隠す（表示改善・2026-12-08）
+  if (showDetail) {
     const bx = x + 14.5, by = y + 13;
     ctx.beginPath();
     ctx.arc(bx, by, 7.4, 0, Math.PI * 2);
@@ -3461,11 +3514,19 @@ function draw(now) {
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // キャンバス全面を背景色で塗る（フィット時のレターボックス余白が
+  // キャンバス全面に机の天板を描く（フィット時のレターボックス余白が
   // 真っ白や残像にならないように）。紙テクスチャはビュー変換の中で
-  // ワールドの範囲だけに敷く
-  ctx.fillStyle = "#dde3e8";
-  ctx.fillRect(0, 0, W, H);
+  // ワールドの範囲だけに敷く。盤面の表示矩形には柔らかい影を落とし、
+  // 机の上に地図を広げた見た目にする（表示改善・2026-12-08）
+  ctx.drawImage(getDesk(W, H), 0, 0);
+  ctx.save();
+  ctx.shadowColor = "rgba(15,8,2,0.55)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetX = 6;
+  ctx.shadowOffsetY = 9;
+  ctx.fillStyle = "#4e3a26";
+  ctx.fillRect(view.tx, view.ty, WORLD_W * view.k, WORLD_H * view.k);
+  ctx.restore();
   // ワールド描画（地形・ハイライト・ラベル・ユニット・演出）はビュー変換を通す
   ctx.save();
   ctx.setTransform(view.k, 0, 0, view.k, view.tx, view.ty);
@@ -3617,17 +3678,23 @@ function draw(now) {
       }
     }
   }
-  // 地名
-  ctx.font = "bold 10px 'Hiragino Mincho ProN', 'Yu Mincho', serif";
+  // 地名（表示改善・2026-12-08）：古地図風の書き文字として、墨色の
+  // 明朝で従来（10px）より大幅に大きく描き、全体表示でも読める
+  // ようにした。絵図へ焼き込まずにこの層（絵図の直上・ユニット
+  // より下）で描くのは、盤面反転時も文字を正立に保つため
+  // （エンジンの文字は常に正立が原則）。大きさはシナリオ側
+  // labels の size で地名ごとに調整でき、未指定は 19。
   ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
+  ctx.textBaseline = "middle";
   for (const lb of SCENARIO.labels) {
     const { x, y } = dcenter(lb.col, lb.row);
-    const ty = y + HEX_SIZE - 3;
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = "rgba(246,248,244,0.92)";
+    const size = lb.size || 19;
+    ctx.font = `bold ${size}px 'Hiragino Mincho ProN', 'Yu Mincho', serif`;
+    const ty = y + HEX_SIZE * 0.55;
+    ctx.lineWidth = Math.max(3, size / 4.5);
+    ctx.strokeStyle = "rgba(247,244,233,0.88)";
     ctx.strokeText(lb.text, x, ty);
-    ctx.fillStyle = "rgba(40,45,55,0.92)";
+    ctx.fillStyle = "rgba(43,38,30,0.92)";
     ctx.fillText(lb.text, x, ty);
   }
   // 攻撃可能な敵のハイライト
@@ -3668,6 +3735,11 @@ function draw(now) {
   // 選択した瞬間は約0.75秒だけ強めに光る「咲く」入りを付け、その後
   // ゆっくりした明滅に落ち着く。選択中のみ・所属ヘックスだけの
   // 処理なので描画負荷は小さい。
+  // 表示改善（2026-12-08）：色だけを変えた。赤は「敵・危険」の連想が
+  // 強く、オレンジ色の移動範囲と重なると濁って見えるとの指摘を受け、
+  // 塗りはスウェーデンの金色、輪郭の本線は濃紺、ハローは紺、
+  // 指揮線は鋼色の紺にした。太さ（本線9・ハロー22）・明滅の振幅・
+  // 波形・周期・「咲く」入りは 0.24 のまま無変更。
   if (state.selected && state.selected.bn && onMap(state.selected)) {
     const bn = state.selected.bn;
     if (bnGlowSelId !== state.selected.id) { bnGlowSelId = state.selected.id; bnGlowT0 = now; }
@@ -3696,7 +3768,7 @@ function draw(now) {
       }
       ctx.closePath();
     }
-    ctx.fillStyle = `rgba(255,64,44,${0.06 + ease * 0.29 + bloom * 0.15})`; // 塗り（0.23：上限を 0.24→0.35 に引き上げ、0.24：色を金から朱赤に変更）
+    ctx.fillStyle = `rgba(242,196,44,${0.06 + ease * 0.29 + bloom * 0.15})`; // 塗り（0.23：上限を 0.24→0.35 に引き上げ、0.24：色を金から朱赤に変更、表示改善（2026-12-08）：赤をやめスウェーデンの金色に戻した）
     ctx.fill();
     // 指揮線：大隊長から各中隊へ（淡く、明滅に連動させる）
     const cmd = members.find(u => u.type === "cmd");
@@ -3709,7 +3781,7 @@ function draw(now) {
         ctx.moveTo(cp.x, cp.y);
         ctx.lineTo(p.x, p.y);
       }
-      ctx.strokeStyle = `rgba(255,140,115,${0.16 + ease * 0.14 + bloom * 0.12})`; // 指揮線（0.23：輪郭の強化に合わせて少し強めに、0.24：色を淡い金から淡い赤に変更）
+      ctx.strokeStyle = `rgba(74,102,148,${0.16 + ease * 0.14 + bloom * 0.12})`; // 指揮線（0.23：輪郭の強化に合わせて少し強めに、0.24：色を淡い金から淡い赤に変更、表示改善（2026-12-08）：鋼色の紺に変更）
       ctx.lineWidth = 1.1;
       ctx.stroke();
     }
@@ -3728,10 +3800,10 @@ function draw(now) {
       }
     }
     ctx.lineCap = "round"; // 辺同士の継ぎ目を丸くして外周をなめらかに見せる
-    ctx.strokeStyle = `rgba(255,70,45,${0.05 + ease * 0.12 + bloom * 0.15})`; // ハロー（太く淡く、0.23 で幅 5.5→13・上限 0.09→0.17、0.24 で幅 13→22・色を金から鮮やかな赤に変更）
+    ctx.strokeStyle = `rgba(36,56,96,${0.05 + ease * 0.12 + bloom * 0.15})`; // ハロー（太く淡く、0.23 で幅 5.5→13・上限 0.09→0.17、0.24 で幅 13→22・色を金から鮮やかな赤に変更、表示改善（2026-12-08）：紺に変更）
     ctx.lineWidth = 22;
     ctx.stroke();
-    ctx.strokeStyle = `rgba(198,24,18,${0.32 + ease * 0.58 + bloom * 0.10})`; // 本線（0.23 で幅 2→5・不透明度 0.32〜0.90、0.24 で幅 5→9・色を金から深紅に変更）
+    ctx.strokeStyle = `rgba(16,32,62,${0.32 + ease * 0.58 + bloom * 0.10})`; // 本線（0.23 で幅 2→5・不透明度 0.32〜0.90、0.24 で幅 5→9・色を金から深紅に変更、表示改善（2026-12-08）：濃紺に変更）
     ctx.lineWidth = 9;
     ctx.stroke();
     ctx.restore();
@@ -3749,10 +3821,12 @@ function draw(now) {
   drawFloatFx(ctx, now);
   drawSelectionLabel(ctx);
   ctx.restore();
-  // 枠と吹雪は画面座標で描く（ズームに追随しない）
-  ctx.strokeStyle = "#5d6a7a";
+  // 枠と吹雪は画面座標で描く（ズームに追随しない）。枠は机の縁の
+  // 暗い木と象嵌の明線にした（表示改善・2026-12-08）
+  ctx.strokeStyle = "#241708";
   ctx.lineWidth = 3;
   ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.strokeStyle = "rgba(226,200,150,0.35)";
   ctx.lineWidth = 1;
   ctx.strokeRect(10.5, 10.5, W - 21, H - 21);
   if (isBlizzard() && state.phase !== "over") {
