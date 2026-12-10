@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>JAKOBSTADT 1704 ヤーコプシュタット・戦術級 — ヘックスウォーゲーム</title>
+<link rel="stylesheet" href="../../shared/css/common.css?v=20261210-jakobstadt1">
+<link rel="stylesheet" href="css/style.css?v=20261210-jakobstadt1">
+</head>
+<body>
+<header>
+  <h1><span class="h1-main">JAKOBSTADT 1704</span> <span class="h1-jp">ヤーコプシュタット・戦術級</span> <span class="h1-ver">0.11</span></h1>
+  <div id="status-bar">
+    <span id="turn-info">ターン 1 / 20</span>
+    <span id="phase-info">スウェーデン軍フェイズ</span>
+    <span id="weather-info"></span>
+    <span id="morale-info"></span>
+    <span id="bridge-info"></span>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン（M）</button>
+  <button id="volume-btn" type="button">🔉 音量：中（V）</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <div id="map-row">
+      <div id="map-area">
+<canvas id="map" width="1446" height="1230"></canvas>
+    <div id="zoom-float">
+      <button id="zoom-in" type="button" aria-label="拡大">＋</button>
+      <button id="zoom-out" type="button" aria-label="縮小">－</button>
+      <button id="zoom-fit" type="button" aria-label="全体表示">全体</button>
+      <button id="end-phase" type="button" title="フェイズ終了（Space）" aria-label="フェイズ終了">⏭</button>
+      <div id="end-phase-label" aria-hidden="true">フェイズ終了</div>
+    </div>
+    <div id="compass" aria-hidden="true">
+      <svg id="compass-arrow" viewBox="0 0 40 72" role="img" aria-label="北">
+        <text x="20" y="13" text-anchor="middle" font-size="13" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" fill="#22344a">N</text>
+        <polygon points="20,17 20,42 27.5,42" fill="#22344a" />
+        <rect x="19.3" y="17" width="1.4" height="49" fill="#22344a" />
+        <rect x="11" y="54.5" width="18" height="1.6" fill="#22344a" />
+        <rect x="14.5" y="61" width="11" height="1.6" fill="#22344a" />
+      </svg>
+    </div>
+      </div>
+      <div id="side-area" class="side-empty">
+    <section id="unit-info" class="side-panel hidden-panel">
+      <button id="unit-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>ユニット情報</h2>
+      <img id="unit-art" src="images/swedish-infantry.webp" alt="スウェーデン歩兵">
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。遊び方は操作バーの「ヘルプ」ボタンからいつでも開けます。</p>
+    </section>
+    <section id="legend" class="side-panel hidden-panel">
+      <button id="legend-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地</li>
+        <li><span class="sw road"></span>街道</li>
+        <li><span class="sw village"></span>村落（町）（防御+1）</li>
+        <li><span class="sw woods"></span>林（防御+1）</li>
+        <li><span class="sw laager"></span>車陣（野営地）（防御+2）</li>
+        <li><span class="sw marsh"></span>湿地</li>
+        <li><span class="sw river"></span>ダウガヴァ川（進入不可）</li>
+        <li><span class="sw bridge"></span>橋</li>
+      </ul>
+      <p class="note">ダウガヴァ川を渡れるのは、ヤーコプシュタットの橋（2ヘックス幅）だけです。連合軍の退路はその橋を渡った対岸の出口のみで、スウェーデン中隊が橋か出口を押さえると脱出できません。車陣（野営地）は食糧車両を巡らせた連合軍の最後の砦で、中の部隊は防御に大きな有利を得て、騎兵の攻撃にも強くなります。街道は移動コスト最小。</p>
+      <p class="note"><strong>戦術級のルール</strong>：ユニットの黄の楔が正面で、正面は楔の先の2ヘックス（正面ペア）。正面ペアへの移動は通常コスト、側面は旋回コスト増、背面はさらに重くなります。スウェーデン歩兵は横隊／縦隊／方陣を切り替えられ、ゴーポー（Gå på）突撃ができます。詳細は RULEBOOK を参照。</p>
+    </section>
+    <section id="log-wrap" class="side-panel hidden-panel">
+      <button id="log-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+    <section id="help-panel" class="side-panel hidden-panel">
+      <button id="help-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>遊び方</h2>
+      <p>ユニットをタップすると情報が表示されます。<br>1ヘックス＝1中隊。ユニットは玉の集合で表示され、歩兵は2列、騎兵は3列の並びです。玉の脇の小さな旗は所属（連隊）の連隊旗、透けた文字は指揮官名です。自軍ユニットを選ぶと移動できるヘックスが光ります（オレンジ色は旋回コスト込みの経路）。黄の楔がユニットの向きで、正面は楔の先にある2ヘックスです。Q（左）／E（右）キーか旋回ボタンで向きを変えられます。指揮官を選ぶと指揮範囲が青く表示されます。歩兵は隊形ボタンで横隊／縦隊／方陣を切り替えられ、スウェーデン歩兵は「Gå på 突撃（G）」を宣言できます。<br>サピエハのリトアニア軍（スウェーデン側の同盟軍、東方の白い部隊）は戦意が脆く、損害を受けるたびに戦意を試され、外れると戦場を離れます（判定はプレイヤーが操作する場合も同じです）。半数が失われると残りも東方へ退却します。離脱・退却はスウェーデン軍の損害として数えられます。<br>連合軍のユニットは、橋を渡った対岸の出口（画面上端）まで退けば、フェイズ終了時に戦場から脱出できます（1ターンに2ユニットまで）。脱出は連合軍の得点になり、総崩れの際に捕虜として数えられることもありません。ただし総崩れしたロシア歩兵は橋ではなく野営地の車陣へ退き、車陣に残る部隊は捕虜に数えられません。夕方（ターン17）からは西日が連合軍の目を射し、連合軍歩兵の射撃が−1の修正を受けます。<br>盤面は表示領域に合わせて、全体がちょうど収まる大きさに自動で広がります（サイドのパネルを開閉しても自動で合わせ直します）。マップ左上の拡大・縮小ボタン／マウスホイール／ピンチで全体表示を基準に 0.5〜2.5 倍までズームでき、ドラッグでパンできます（タップ選択と競合しません）。「全体表示」で自動フィットの全体表示に戻ります。選んだ軍が上部に展開する軍（連合軍）の場合、盤面は180°回転して自軍が下側に表示されます。方角はマップ右上の方位表示で確認できます。</p>
+    </section>
+      </div>
+    </div>
+    <section id="controls">
+      <button id="rot-left" type="button" title="左旋回（Q）" aria-label="左旋回">↺ 左</button>
+      <button id="rot-right" type="button" title="右旋回（E）" aria-label="右旋回">右 ↻</button>
+      <button id="form-line" type="button">横隊に（1）</button>
+      <button id="form-column" type="button">縦隊に（2）</button>
+      <button id="form-square" type="button">方陣に（3）</button>
+      <button id="bn-form-line" type="button" style="display:none">大隊を横隊に</button>
+      <button id="bn-form-column" type="button" style="display:none">大隊を縦隊に</button>
+      <button id="bn-form-square" type="button" style="display:none">大隊を方陣に</button>
+      <button id="gapa-toggle" type="button">Gå på 突撃（G）</button>
+      <button id="charge-toggle" type="button" style="display:none">突撃（G）</button>
+      <button id="toggle-legend" type="button">地形</button>
+      <button id="toggle-log" type="button">ログ</button>
+      <button id="toggle-help" type="button">ヘルプ</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+  </div>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <div class="title-block">
+      <div class="title-main">JAKOBSTADT <span class="title-year">1704</span></div>
+      <div class="title-sub">Slaget vid Jakobstadt</div>
+      <div class="title-jp">ヤーコプシュタットの戦い ・ 戦術級 <span class="title-ver">0.11</span></div>
+    </div>
+    <p>1704年7月26日（スウェーデン暦）の午後、クールラントのヤーコプシュタット。レーヴェンハウプトのスウェーデン軍わずか3,080は、サピエハのリトアニア軍とともに、ダウガヴァ川のほとりに野営するヴィシニョヴィエツキとコルサクの連合軍――その数、3倍以上――に攻撃をかけた。サピエハの子は独断で突っ込み、同盟軍はパニックで逃げ去る。それでもスウェーデン軍は再編成して二度目の攻撃を整然と行い、全大隊の一斉斉射でロシア軍の戦列を打ち砕いた。残ったロシア兵は野営地の車陣に立てこもり、最後まで落ちなかった——。</p>
+    <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。スウェーデン側の同盟軍サピエハ軍は戦意が脆く、損害を受ければ戦場を離れかねません。連合軍の退路はダウガヴァ川の橋ひとつ、最後の砦は野営地の車陣です。夕方からは西日が連合軍の目を射します。地図は画面の上が史実の北方（ダウガヴァ川の対岸）で、スウェーデン軍は下から上へ攻め上がります。</p>
+    <p><strong>目的</strong>：スウェーデン軍は連合軍の戦列を破り、町と野営地を奪って橋を押さえる。連合軍は野営地と車陣を背に迎え撃ち、損害を抑えて橋を渡り切るか、車陣を守り切って敗北を限定する。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
+    <h3>指揮する軍</h3>
+    <label><img src="images/swedish-infantry.webp" alt="スウェーデン歩兵"><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 寡兵で戦列を破り、野営地と橋を奪う。サピエハ軍の離脱は自軍の損害になる。レーヴェンハウプトの戦死は即時敗北</label>
+    <label><img src="images/russian-infantry.webp" alt="ロシア歩兵"><input type="radio" name="side" value="allied"> ロシア＝リトアニア連合軍でプレイ — 野営地と車陣を背に迎え撃つ。退路は橋ひとつ、ロシア歩兵は車陣を守り切れる</label>
+    <h3>指揮範囲</h3>
+    <label><input type="radio" name="cmdrange" value="narrow"> 狭め — 大隊長2／将軍4／総司令官6ヘックス。指揮が届きにくく、指揮官を前線近くに置く運用が重要になる</label>
+    <label><input type="radio" name="cmdrange" value="standard" checked> 標準 — 大隊長3／将軍6／総司令官8ヘックス</label>
+    <label><input type="radio" name="cmdrange" value="wide"> 広め — 大隊長4／将軍8／総司令官12ヘックス。指揮が届きやすく、乱れの回復が進みやすい</label>
+    <p class="note">指揮範囲は「範囲内のボーナス」が届く範囲です。範囲外でもペナルティはありません（各中隊には中隊長がいる前提）。指揮官ユニットを選ぶと、その指揮範囲が盤面に青く表示されます。</p>
+    <h3>AIの難易度</h3>
+    <label><input type="radio" name="difficulty" value="A"> A（つよい）— 展開の読み・結束に加え、火力集中、損害部隊の温存、予備の温存まで使う、歯ごたえのあるAI</label>
+    <label><input type="radio" name="difficulty" value="B" checked> B（ふつう）— 展開のタイミングを射程と脅威で判断し、攻撃を一点に集めて当たるAI</label>
+    <label><input type="radio" name="difficulty" value="C"> C（やさしい）— 最も近い敵まで一定距離で機械的に展開する、入門向けのAI</label>
+    <p class="note">難易度の差は「判断の質」だけです。戦力・ダイスなどの数値は一切変わりません。選択は保存され、次回も引き継がれます。</p>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <p>音量（効果音・号令の両方に効きます。開始後は画面上の「🔉 音量」ボタンでも切り替えでき、設定は保存されます）：
+      <label><input type="radio" name="volume" value="0"> 小</label>
+      <label><input type="radio" name="volume" value="1" checked> 中</label>
+      <label><input type="radio" name="volume" value="2"> 大</label>
+    </p>
+    <h3>キーボードショートカット</h3>
+    <p class="note">Q／E：旋回　F：隊形切替　1／2／3：横隊／縦隊／方陣　G：突撃宣言　Space：フェイズ終了　N／Tab：次の未行動ユニット（Shiftで逆順）　Esc：選択解除　＋／－：拡大／縮小　0：全体表示　矢印キー：マップ移動　M：音オン／オフ　V：音量切替</p>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+    <p class="note"><a href="https://github.com/yuukiaoki/wargame-atelier/blob/main/games/jakobstadt-1704-tactical/README.md" target="_blank" rel="noopener">README（典拠・設計ノート）</a></p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261210-jakobstadt1"></script>
+<script src="../../shared/js/rng.js?v=20261210-jakobstadt1"></script>
+<script src="../../shared/js/sound.js?v=20261210-jakobstadt1"></script>
+<script src="js/game.js?v=20261210-jakobstadt1"></script>
+<script src="../../shared/js/engine.js?v=20261210-jakobstadt1"></script>
+</body>
+</html>
