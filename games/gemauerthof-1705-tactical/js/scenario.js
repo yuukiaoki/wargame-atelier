@@ -181,7 +181,7 @@ const SCENARIO = {
   id: "gemauerthof-1705-tactical",
   title: "ゲモイアーホフ 1705・戦術級",
   subtitle: "1705年7月16日 — 夕方の陣地戦と輜重をめぐる戦い",
-  version: "0.11",
+  version: "0.12",
   foeSide: "allied",
   topSide: "allied",
   rows: 30, cols: 30,
