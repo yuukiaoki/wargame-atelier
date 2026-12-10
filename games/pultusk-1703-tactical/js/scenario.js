@@ -123,7 +123,7 @@ const SCENARIO = {
   id: "pultusk-1703-tactical",
   title: "プウトゥスク 1703・戦術級",
   subtitle: "1703年5月1日 — ナレフ川の橋をめぐる騎兵戦",
-  version: "0.11",
+  version: "0.12",
   foeSide: "allied",
   topSide: "allied",
   rows: 30, cols: 30,

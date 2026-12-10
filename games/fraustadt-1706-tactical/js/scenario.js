@@ -18,7 +18,7 @@ const SCENARIO = {
   rows: 30,
   maxTurns: 24,
   // --- 共通エンジン（shared/）向けの設定（共通化で追加） ---
-  version: "0.38",
+  version: "0.39",
   foeSide: "allied",
   topSide: "allied",
   worldW: 1446, worldH: 1230,

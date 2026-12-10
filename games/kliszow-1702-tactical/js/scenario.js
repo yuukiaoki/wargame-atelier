@@ -199,7 +199,7 @@ const SCENARIO = {
   id: "kliszow-1702-tactical",
   title: "クリッソウ 1702・戦術級",
   subtitle: "1702年7月19日 — クルキ高地の攻防",
-  version: "0.11",
+  version: "0.12",
   foeSide: "allied",
   topSide: "allied",
   rows: 30, cols: 30,
