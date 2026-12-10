@@ -23,16 +23,25 @@
 //   計算・送信は将来の設計で行い、ここには記録の仕組みだけを置く。
 "use strict";
 
+// 共通エンジンのバージョン。エンジンの論理（乱数の消費順序や行動の
+// 解決手順）に影響する変更をしたら上げる。リプレイ記録はこの版が
+// 一致しないと再生しない（黙って再現のずれた再生をしないため）。
+const ENGINE_VERSION = "1.0";
+
 const GameRNG = (() => {
-  // mulberry32: 32bit シードの決定的乱数生成器
-  function mulberry32(seed) {
-    let a = seed >>> 0;
-    return function () {
-      a = (a + 0x6D2B79F5) >>> 0;
-      let t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  // mulberry32: 32bit シードの決定的乱数生成器。内部状態 a を保持する
+  // オブジェクトとして実装し、リプレイのスナップショット用に状態の
+  // 取得・復元ができるようにする（生成列は従来のクロージャ版と同一）。
+  function makeStream(seed) {
+    return {
+      a: seed >>> 0,
+      next() {
+        this.a = (this.a + 0x6D2B79F5) >>> 0;
+        let t = this.a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      },
     };
   }
   // ページのシード: URL 指定 > 時刻と Math.random から生成
@@ -44,26 +53,33 @@ const GameRNG = (() => {
     return ((Date.now() >>> 0) ^ Math.floor(Math.random() * 0xFFFFFFFF)) >>> 0;
   }
   let seed = pageSeed();
-  let logicStream = mulberry32(seed);
-  let fxStream = mulberry32((seed ^ 0x9E3779B9) >>> 0);
+  let logicStream = makeStream(seed);
+  let fxStream = makeStream((seed ^ 0x9E3779B9) >>> 0);
   return {
     // 現在のページシード
     seed() { return seed; },
     // シードを指定して両ストリームを初期化し直す（検証用）
     seedAll(n) {
       seed = n >>> 0;
-      logicStream = mulberry32(seed);
-      fxStream = mulberry32((seed ^ 0x9E3779B9) >>> 0);
+      logicStream = makeStream(seed);
+      fxStream = makeStream((seed ^ 0x9E3779B9) >>> 0);
     },
     // 論理ストリームだけをページシードから初期化し直す（initGame 用）
-    resetLogic() { logicStream = mulberry32(seed); },
+    resetLogic() { logicStream = makeStream(seed); },
     // --- 論理ストリーム（ゲームの状態を左右する乱数） ---
-    next() { return logicStream(); },                    // [0,1)
-    die() { return 1 + Math.floor(logicStream() * 6); },  // 1〜6 のダイス
-    int(n) { return Math.floor(logicStream() * n); },     // 0〜n-1
+    next() { return logicStream.next(); },                    // [0,1)
+    die() { return 1 + Math.floor(logicStream.next() * 6); },  // 1〜6 のダイス
+    int(n) { return Math.floor(logicStream.next() * n); },     // 0〜n-1
     // --- 演出ストリーム（画面・音だけに影響する乱数） ---
-    fx() { return fxStream(); },
-    fxInt(n) { return Math.floor(fxStream() * n); },
+    fx() { return fxStream.next(); },
+    fxInt(n) { return Math.floor(fxStream.next() * n); },
+    // --- リプレイ用：両ストリームの内部状態の取得・復元 ---
+    streamStates() { return { logic: logicStream.a, fx: fxStream.a }; },
+    setStreamStates(s) {
+      if (!s) return;
+      logicStream.a = s.logic >>> 0;
+      fxStream.a = s.fx >>> 0;
+    },
   };
 })();
 
@@ -72,12 +88,18 @@ const GameRNG = (() => {
 const OpLog = (() => {
   let header = null;
   let ops = [];
+  let enabled = true; // リプレイ再生中は false（再現した操作を記録し直さない）
   const api = {
     start(h) { header = h || {}; ops = []; },
     record(type, data) {
-      if (!header) return;
-      ops.push(Object.assign({ t: type }, data || {}));
+      if (!header || !enabled) return;
+      // r は記録時点の論理ストリーム状態。行動関数の外（AI の判断層など）
+      // で消費される乱数は操作列に残らないため、再生側は各手の適用前に
+      // ストリームをこの位置へ戻し、消費のずれを吸収する。
+      ops.push(Object.assign({ t: type }, data || {}, { r: GameRNG.streamStates().logic }));
     },
+    setEnabled(v) { enabled = !!v; },
+    isEnabled() { return enabled; },
     header() { return header; },
     ops() { return ops.slice(); },
     toJSON() { return JSON.stringify({ header, ops }); },

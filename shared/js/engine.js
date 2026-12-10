@@ -314,7 +314,7 @@ function isBlizzard() { return SCENARIO.blizzardFrom != null && state.turn >= SC
 function initGame() {
 GameRNG.resetLogic(); // 同じシード＋同じ操作列なら同じ対局になる（再現の土台）
 OpLog.start({
-game: SCENARIO.id, version: SCENARIO.version || null, seed: GameRNG.seed(),
+game: SCENARIO.id, version: SCENARIO.version || null, engine: ENGINE_VERSION, seed: GameRNG.seed(),
 player: state.player, ai: Object.assign({}, AI_LEVEL), cmdRange: cmdRange.label,
 });
 flipped = state.player === TOP_SIDE; // 指揮する軍に応じた視点（0.115）
@@ -1202,6 +1202,15 @@ u.bn === state.aiReserveBn && isInfantry(u);
 // ---------- AI（両軍共用ドライバ） ----------
 // ロシア戦列ヘックス（第1線の担当ヘックス）→ 担当中隊ID の表（initGameで構築）
 let LINE_POST_OWNER = new Map();
+// リプレイ用：AI 活性化の前後で対象ユニットの状態を記録列に同期する
+// ためのタプル。作品固有フック（aiCavSpecial 等）が操作として記録され
+// ない形でユニットを書き換える（後退時の向き固定、盤外への離脱など）
+// ため、活性化の終わりに結果をそのまま記録し、再生側はそれに合わせる。
+function unitSyncTuple(u) {
+return [u.col, u.row, u.face, u.str, u.alive ? 1 : 0, u.escaped ? 1 : 0,
+u.form, u.disorderTurns || 0, u.mpLeft, u.moved ? 1 : 0, u.attacked ? 1 : 0,
+u.chargeDist || 0, u.withdrew ? 1 : 0, u.fled ? 1 : 0];
+}
 function aiTakeTurn(side, done) {
 const actors = state.units.filter(u => onMap(u) && u.side === side);
 let i = 0;
@@ -1212,6 +1221,7 @@ const u = actors[i++];
 if (onMap(u)) {
 const pc = u.col, pr = u.row;
 aiActivate(u);
+OpLog.record("sync", { u: u.id, s: unitSyncTuple(u) });
 if (onMap(u) && (u.col!== pc || u.row!== pr)) sfx("step");
 }
 draw();
@@ -1782,6 +1792,15 @@ if (u.side === state.phase && (u.disorderTurns || 0) > 0 && inCommand(u)) u.diso
 log(`— ターン${state.turn} ${sideLabel(state.phase)}フェイズ${state.phase === state.player? "（あなた）": "（AI）"} —`);
 sfx("phase");
 if (state.phase === FOE_SIDE) checkCollapse();
+if (window.Replay && Replay.active) {
+// リプレイ再生中：フェイズ開始の処理（乱れ回復・総崩れ判定）だけを行い、
+// AI は起動しない。操作は記録側の列を再生側が順に適用する。
+state.busy = true;
+updateStatus();
+draw();
+Replay._phaseReady();
+return;
+}
 if (state.phase === state.player) {
 state.busy = false;
 updateStatus();
@@ -1804,6 +1823,7 @@ setChargeArmed(false);
 state.reachable = new Map();
 if (state.phase === "sweden") {
 state.phase = FOE_SIDE;
+replaySyncStreamBeforePhase();
 startPhase();
 return;
 }
@@ -1818,6 +1838,7 @@ state.phase = "sweden";
 if (HOOKS.onNewTurn) HOOKS.onNewTurn(); // ターン経過の知らせは作品固有
 noteBreach();
 updateStatus();
+replaySyncStreamBeforePhase();
 startPhase();
 }
 function endPhase() {
@@ -1829,6 +1850,55 @@ advancePhase();
 }
 function kickoff() {
 if (state.phase!== "over" && state.phase!== state.player) startPhase();
+}
+
+// ---------- リプレイ用（shared/js/replay.js から使う） ----------
+// 再生側が次フェイズの記録位置（phase の手の r）を預けている場合、
+// startPhase の直前に論理ストリームをその位置へ戻す。startPhase 内の
+// 総崩れ判定（checkCollapse）は phase の記録の直後に乱数を引くため、
+// 遷移の途中ではなくこの位置で戻す必要がある。
+function replaySyncStreamBeforePhase() {
+if (window.Replay && Replay.active && Replay._pendingPhaseR != null) {
+GameRNG.setStreamStates({ logic: Replay._pendingPhaseR, fx: GameRNG.streamStates().fx });
+Replay._pendingPhaseR = null;
+}
+}
+// 次のフェイズへの遷移を、AI を起動せずに行う。プレイヤーフェイズからの
+// 遷移では endPhase と同じ脱出処理を先に行う。遷移先の startPhase は
+// リプレイ中なら AI を起動せず、再生側へ制御を戻す。
+function replayAdvancePhase() {
+if (state.phase === state.player) {
+for (const u of state.units) {
+if (onMap(u) && u.side === state.player && HOOKS.escape && u.side === HOOKS.escape.side) tryEscape(u);
+}
+}
+advancePhase();
+}
+// 記録された移動を再現する。プレイヤーのクリック移動と AI の moveToward が
+// 行う盤面変更だけを、行き先ヘックスから再構成する（到達可能範囲の計算は
+// 乱数を使わないため、同じ盤面では同じ entry が得られる）。
+// 脱出の追随は実プレイの呼び出し位置に合わせる：プレイヤーの移動では
+// 移動直後、AI の総崩れ時（aiRout）でも移動直後。それ以外では呼ばない。
+function replayMoveUnit(u, to) {
+if (!u || !to) return false;
+// 総崩れ時の AI の移動（aiRout）は flee 側の到達範囲（ZOC を無視する）
+// から行き先を選ぶため、その場合は flee の entry を優先する。通常の
+// 移動と flee では同じ行き先でもコストが異なりうる。
+const rout = u.side === FOE_SIDE && state.collapse &&
+!(HOOKS.escape && HOOKS.escape.routBlocked && HOOKS.escape.routBlocked());
+let entry = null;
+if (rout) entry = computeReachable(u, true).get(key(to[0], to[1]));
+if (!entry) entry = computeReachable(u).get(key(to[0], to[1]));
+if (!entry && !rout) entry = computeReachable(u, true).get(key(to[0], to[1]));
+if (!entry) return false;
+u.col = to[0]; u.row = to[1];
+u.face = entry.face;
+u.mpLeft -= entry.cost;
+u.moved = u.mpLeft < maxMpOf(u);
+u.chargeDist = (u.chargeDist || 0) + (entry.steps || 0);
+bumpOcc();
+if (HOOKS.escape && u.side === HOOKS.escape.side && (u.side === state.player || state.collapse)) tryEscape(u);
+return true;
 }
 
 // ---------- 入力 ----------
@@ -3945,8 +4015,9 @@ document.addEventListener("keydown", (ev) => {
   else if (lk === "m") toggleSound();
   else if (lk === "v") cycleVolume();
 });
-document.getElementById("restart").addEventListener("click", () => { sfx("tap"); initGame(); showUnitInfo(null); kickoff(); });
+document.getElementById("restart").addEventListener("click", () => { if (window.Replay && Replay.active) { Replay.exit(); return; } sfx("tap"); initGame(); showUnitInfo(null); kickoff(); });
 document.getElementById("again").addEventListener("click", () => {
+  if (window.Replay && Replay.active) { Replay.exit(); return; }
   sfx("tap");
   document.getElementById("end-overlay").classList.add("hidden");
   initGame();
