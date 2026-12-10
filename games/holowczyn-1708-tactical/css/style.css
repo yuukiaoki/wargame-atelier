@@ -1,0 +1,11 @@
+/* 作品固有スタイル：凡例の色見本（共通分は shared/css/common.css） */
+.sw.plain { background: #b7c184; }
+.sw.road { background: #e6dcbc; }
+.sw.village { background: #cbb489; }
+.sw.woods { background: #5f7d4e; }
+.sw.river { background: #7d9dbd; }
+.sw.bridge { background: #9a7c52; }
+.sw.marsh { background: #8a9a6b; }
+.sw.works { background: #8d8272; }
+.sw.works2 { background: #a5915e; }
+.sw.camp { background: #c2a878; }
