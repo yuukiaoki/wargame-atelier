@@ -1,0 +1,9 @@
+/* レスナヤ 1708・戦術級 — 作品固有のスタイル（凡例の地形スウォッチのみ） */
+.sw.plain { background: #b7c184; }
+.sw.road { background: #e6dcbc; }
+.sw.village { background: #cbb489; }
+.sw.woods { background: #5f7d4e; }
+.sw.works { background: #a8905f; }
+.sw.wagon { background: #c2a878; }
+.sw.marsh { background: #8a9a6b; }
+.sw.river { background: #7d9dbd; }
