@@ -1,0 +1,7 @@
+/* ナプエ 1714・戦術級 — 作品固有のスタイル（凡例の地形スウォッチのみ） */
+.sw.plain { background: #dde3e8; }
+.sw.road { background: #e6dfc8; }
+.sw.village { background: #c9b18a; }
+.sw.hill { background: #ccd2cc; }
+.sw.forest { background: #42563c; }
+.sw.river { background: #a8c8e0; }
