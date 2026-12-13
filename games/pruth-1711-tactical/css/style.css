@@ -1,0 +1,8 @@
+/* プルート 1711・戦術級 — 作品固有のスタイル（凡例の地形スウォッチのみ） */
+.sw.plain { background: #d3c58f; }
+.sw.road { background: #e6dcbc; }
+.sw.village { background: #cbb489; }
+.sw.hill { background: #c2a878; }
+.sw.marsh { background: #8a9a6b; }
+.sw.works { background: #9a7b4f; }
+.sw.river { background: #7d9dbd; }

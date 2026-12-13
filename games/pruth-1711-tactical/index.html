@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>プルート 1711・戦術級 | 大北方戦争ウォーゲーム</title>
+<link rel="stylesheet" href="../../shared/css/game.css?v=20261213-pruth1">
+<link rel="stylesheet" href="css/style.css?v=20261213-pruth1">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><span class="title-en">PRUTH 1711</span> プルート 1711・戦術級 <span class="version">v0.11</span></h1>
+    <div class="side-picker" role="radiogroup" aria-label="担当陣営">
+      <label><input type="radio" name="side" value="sweden"> オスマン軍</label>
+      <label><input type="radio" name="side" value="russia" checked> ロシア軍</label>
+    </div>
+    <button id="start-btn">対局開始</button>
+    <label class="music-toggle"><input type="checkbox" id="music-toggle" checked> 音楽</label>
+    <label class="sfx-toggle"><input type="checkbox" id="sfx-toggle" checked> 効果音</label>
+    <button id="replay-open-btn" class="replay-open" type="button">リプレイ</button>
+    <span id="turn-info">ターン -/-</span>
+    <span id="phase-info"></span>
+    <span id="weather-info"></span>
+    <span id="morale-info"></span>
+    <span id="bridge-info"></span>
+    <span id="compass" title="盤面表示の方位"></span>
+    <div class="ai-levels">
+      <label>AI(オスマン) <select id="ai-level-sweden">
+        <option value="A">A 上級</option>
+        <option value="B" selected>B 標準</option>
+        <option value="C">C 初級</option>
+      </select></label>
+      <label>AI(ロシア) <select id="ai-level-russia">
+        <option value="A">A 上級</option>
+        <option value="B" selected>B 標準</option>
+        <option value="C">C 初級</option>
+      </select></label>
+      <label>指揮範囲 <select id="cmd-range">
+        <option value="tight">厳格（大隊長3・将軍5・総司令官8）</option>
+        <option value="standard" selected>標準（大隊長4・将軍6・総司令官10）</option>
+        <option value="loose">緩和（大隊長6・将軍9・総司令官14）</option>
+      </select></label>
+    </div>
+  </header>
+  <main>
+    <section id="board-wrap">
+      <canvas id="board" width="1446" height="1230"></canvas>
+      <div id="start-overlay">
+        <div class="start-card">
+          <h2>プルート 1711</h2>
+          <p class="start-sub">1711年7月19日〜22日 — スタニレシュティの包囲</p>
+          <p>モルダヴィアへ進攻したピョートル1世のロシア軍は、プルート川の西岸スタニレシュティで、バルダジ・メフメト・パシャ率いるオスマン大軍とクリミア・タタールに包囲された。ロシア軍はワゴンブルクと塹壕の野営陣地でイェニチェリの波状攻撃を退けたが、水と食糧は尽き、川へ水汲みに出る兵はタタールに襲われた。ピョートルは籠城か降伏か講和かの岐路に立たされる。</p>
+          <p>ロシア軍は、講和が成立するまで環を守り抜き、軍を残して脱出しなければならない。オスマン軍は、講和が成立する前に環を破り、ロシア軍を降伏・壊滅に追い込まなければならない。ターン10からは渇きがロシア軍を蝕み、講和の直前にはカール12世の工作が交渉を引き延ばすかもしれない。この戦列にスウェーデン軍はいない——大北方戦争戦術級シリーズ唯一の特例作である。</p>
+          <p>上のラジオで担当陣営を選び、「対局開始」を押してください（既定はロシア軍）。AI難易度は上のプルダウンで変更できます（差は判断の質のみで、戦力・ダイスは変わりません）。盤面は、選んだ陣営が下になるよう自動で回転表示されます。ルールの要点は右の「遊び方」にあります。</p>
+        </div>
+      </div>
+      <div id="end-overlay" class="hidden">
+        <div class="end-card">
+          <h2 id="end-title"></h2>
+          <p id="end-text"></p>
+          <button id="end-close">閉じる</button>
+        </div>
+      </div>
+    </section>
+    <aside id="panel">
+      <section id="info">
+        <h2>部隊情報</h2>
+        <div id="unit-info">ユニットを選ぶと情報が表示されます。ホイール／ピンチで盤面を拡大縮小、ドラッグでスクロールできます（ユニットの移動はクリック先のヘックス指定）。盤面をダブルクリックすると全体表示に戻ります。</div>
+      </section>
+      <section id="actions">
+        <h2>命令</h2>
+        <div class="btn-row">
+          <button id="form-btn" disabled>隊形変更（縦隊⇔戦列）</button>
+          <button id="rotate-left" disabled>⟲ 左へ回頭</button>
+          <button id="rotate-right" disabled>⟳ 右へ回頭</button>
+        </div>
+        <div class="btn-row">
+          <button id="gapa-btn" disabled>集団突撃（オスマン歩兵）</button>
+          <button id="charge-btn" disabled>突撃（騎兵）</button>
+          <button id="end-phase" disabled>フェイズ終了</button>
+        </div>
+        <p class="hint">ユニットをクリックで選択。移動・白兵戦は行き先のヘックスをクリック。射撃・砲撃・突撃は対象をクリック。オスマン歩兵の集団突撃は、ボタンを押してから隣接する敵大隊の中隊をクリック（敵正面からの突撃は撃退されやすい）。</p>
+      </section>
+      <section id="help">
+        <h2>遊び方</h2>
+        <ul>
+          <li><strong>盤面とユニット</strong>: 1ヘックス＝1中隊（50m）、1ターン＝局面の抽象的な時間単位（史実の3日間を24ターンに圧縮）。駒は大隊長（戦力2）＋中隊3（戦力4）。黄の楔がユニットの正面で、正面は楔の先にある2ヘックス。</li>
+          <li><strong>担当ヘックスと守備AI</strong>: ロシア歩兵は配置された担当ヘックスに就いて陣地を守り、侵入者には反撃する（担当を空けることはない）。ロシア将軍ピョートルは大宰相の軍が3ヘックス以内に迫ると後方へ退避する。</li>
+          <li><strong>野営陣地（ワゴンブルク）</strong>: 茶色の環は防御+2の陣地。オスマン歩兵の攻撃は陣地の守備に鈍る。オスマン軍が環を破って内側へ入れば、ロシア軍の動揺が一気に深まる。</li>
+          <li><strong>集団突撃</strong>: オスマン歩兵は戦列のまま隣接する敵に集団突撃できる（ロシア歩兵の突撃は弱い）。大隊の全中隊がそろっていなければ使えない。</li>
+          <li><strong>取水と渇き</strong>: ターン10以降、ロシア中隊がプルート河岸の取水点（河岸の3ヘックス）のいずれにもいないターン、ロシア軍は水を得られず、渇き3以上で全中隊に隊形の乱れ1が広がる（指揮下の部隊は自軍フェイズ開始時に回復しうる）。渇き6以上では動揺も深まる。取水点に中隊がいれば渇きは1和らぐ。タタール騎兵は河岸に張り付いて取水を妨げ、環の外のロシア中隊を襲う。</li>
+          <li><strong>講和</strong>: ターン13の終わりから、環の内陣のオスマン歩兵が3中隊未満で、ロシア軍が総崩れしていなければ、講和が成立して対局が終わる（ロシア軍は武装したまま撤退する）。ロシア軍の損害（中隊壊滅20以上）が大きければ、カール12世の工作で成立はターン17まで遅れる。</li>
+          <li><strong>総崩れと敗走</strong>: 動揺が限界を超えるとロシア軍は総崩れする。総崩れした軍の兵は取水点からプルートを渡って逃れようとし（1ターン3ユニットまで、砲兵は渡れない）、盤上に残った部隊は対局終了時に捕虜として数えられる。取水点をすべてオスマン中隊に押さえられると敗走は封じられる。</li>
+          <li><strong>勝利条件</strong>: 終了時の勝利点で判定する。ロシア軍は軍の温存（壊滅中隊が少ないほどボーナス）とオスマン軍への損害で、オスマン軍はロシア軍の壊滅・将軍の討死・捕虜と鹵獲砲で点を取る。引き分けが史実の帯（講和成立・ロシア軍は損害を受けつつ脱出）である。ピョートル1世が倒れればオスマン軍に大きな点が入る。</li>
+          <li><strong>指揮範囲</strong>: ユニットは大隊長・将軍・総司令官（ピョートル）の指揮範囲内でのみ十分に戦える。範囲外では乱れが回復せず、射撃・白兵戦も鈍る。設定は「厳格／標準／緩和」から選べる（AIも同じ設定）。</li>
+          <li><strong>リプレイ</strong>: 対局は自動で記録される。終了後（または対局中）にヘッダの「リプレイ」から記録を開くと、再生・シーク・速度変更・ファイルへの保存/読込ができる（共通ルールブックのリプレイ節を参照）。</li>
+        </ul>
+      </section>
+      <section id="legend">
+        <h2>凡例</h2>
+        <ul class="legend-list">
+          <li><span class="sw plain"></span>平地（草原）</li>
+          <li><span class="sw road"></span>街道</li>
+          <li><span class="sw village"></span>村落・野営地</li>
+          <li><span class="sw hill"></span>丘・稜線</li>
+          <li><span class="sw marsh"></span>湿地・河岸の葦原</li>
+          <li><span class="sw works"></span>野営陣地（ワゴンブルク）</li>
+          <li><span class="sw river"></span>プルート川</li>
+        </ul>
+        <p class="legend-note">ユニットの色: 緑＝ロシア軍、紅＝オスマン軍、青緑＝クリミア・タタール。枠の色は所属大隊を表す。ユニット情報パネルの図版は同時代の汎用画材である（オスマン側は専用画材がないため、ロシア側は本シリーズ既存のロシア軍画材を使う）。</p>
+      </section>
+      <section id="log-sec">
+        <h2>記録</h2>
+        <div id="log"></div>
+      </section>
+    </aside>
+  </main>
+</div>
+<script src="../../shared/js/engine.js?v=20261213-pruth1"></script>
+<script src="js/scenario.js?v=20261213-pruth1"></script>
+<script src="js/game.js?v=20261213-pruth1"></script>
+<script src="../../shared/js/replay.js?v=20261213-pruth1"></script>
+</body>
+</html>
