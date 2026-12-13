@@ -102,13 +102,17 @@ window.GAME_HOOKS = {
     return { base: "#26548f", dark: "#16345c", key: "swe", bar0: "#2a63a8", bar1: "#1a3f6e" };
   },
   unitArtSrc(u) {
-    if (u.nation === "rus") {
-      if (u.type === "cav") return "images/russian-cavalry.webp";
-      if (u.type === "art") return "images/russian-artillery.webp";
+    // エンジンは開始時・選択解除時に null で呼ぶ（他作品と同じ作法で、
+    // 未選択時は選択中ユニット→プレイヤー側の歩兵絵に落とす）
+    const target = u || state.selected;
+    if (!target) return state.player === FOE_SIDE ? "images/swedish-infantry.webp" : "images/russian-line.webp";
+    if (target.nation === "rus") {
+      if (target.type === "cav") return "images/russian-cavalry.webp";
+      if (target.type === "art") return "images/russian-artillery.webp";
       return "images/russian-line.webp";
     }
-    if (u.type === "cav") return "images/swedish-cavalry.webp";
-    if (u.type === "art") return "images/artillery-battery.webp";
+    if (target.type === "cav") return "images/swedish-cavalry.webp";
+    if (target.type === "art") return "images/artillery-battery.webp";
     return "images/swedish-infantry.webp";
   },
   // 凍結した川：氷上の部隊は遮蔽がなく防御 −1

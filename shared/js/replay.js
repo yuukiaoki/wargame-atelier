@@ -107,22 +107,163 @@ const Replay = (() => {
       finished: state.phase === "over",
     };
   }
+  // 保存の経路は環境で分ける。通常環境（デスクトップ等）では従来どおり
+  // Blob＋a[download] の直接ダウンロード。iOS / iPadOS では、合成
+  // クリックによるダウンロードが「保存画面が出たあとエラー」で失敗
+  // することがあるため、共有（ファイルに保存）・実リンクのタップ・
+  // テキストのコピーを選べる保存ダイアログを出す。
+  let saveDlg = null;    // 保存ダイアログの要素一式（初回に構築）
+  let saveUrl = null;    // ダイアログ表示中の Blob URL（閉じたら破棄）
+  let saveFile = null;   // 共有用の File（ダイアログ表示中のみ）
+  function isIosLike() {
+    try {
+      const ua = navigator.userAgent || "";
+      if (/iPad|iPhone|iPod/.test(ua)) return true;
+      // iPadOS は Mac と名乗るため、タッチ点数で見分ける
+      return navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1;
+    } catch (e) { return false; }
+  }
+  function canShareFile(file) {
+    try { return !!(file && navigator.canShare && navigator.canShare({ files: [file] })); }
+    catch (e) { return false; }
+  }
+  function downloadViaAnchor(url, filename) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    // クリック直後の要素除去・URL 破棄は、一部のモバイルブラウザで
+    // 保存処理を取りこぼす原因になるため、どちらも遅らせる。
+    setTimeout(() => { try { a.remove(); } catch (e) {} }, 1000);
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 60000);
+  }
   function exportRecord() {
     const rec = buildRecord();
     if (!rec) { setStatus("まだ対局が始まっていません。", true); return; }
+    const json = JSON.stringify(rec);
+    const filename = `${rec.game}-replay.json`;
+    let blob = null, url = null, file = null;
     try {
-      const blob = new Blob([JSON.stringify(rec)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${rec.game}-replay.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      blob = new Blob([json], { type: "application/json" });
+      url = URL.createObjectURL(blob);
+      try { file = new File([blob], filename, { type: "application/json" }); } catch (e) { file = null; }
+    } catch (e) { /* Blob が作れない環境ではダイアログのコピーに落とす */ }
+    if (isIosLike()) {
+      showSaveDialog({ json, filename, url, file });
+      setStatus(`記録を用意しました（${rec.ops.length}手、ハッシュ ${rec.finalHash}）。ダイアログから保存してください。`);
+      return;
+    }
+    if (!url) { setStatus("記録の保存に失敗しました。", true); return; }
+    try {
+      downloadViaAnchor(url, filename);
       setStatus(`記録を保存しました（${rec.ops.length}手、ハッシュ ${rec.finalHash}）。`);
     } catch (e) {
-      setStatus("記録の保存に失敗しました。", true);
+      showSaveDialog({ json, filename, url, file });
+      setStatus("直接保存できなかったため、ダイアログから保存してください。", true);
     }
+  }
+
+  // ---------- 保存ダイアログ（iOS 等のフォールバック） ----------
+  function buildSaveDialog() {
+    if (saveDlg) return saveDlg;
+    const style = document.createElement("style");
+    style.textContent = [
+      "#rp-save-dialog{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);",
+      "display:flex;align-items:center;justify-content:center}",
+      "#rp-save-dialog[hidden]{display:none}",
+      ".rp-save-card{background:rgba(26,21,14,.97);color:#eadfc2;border:1px solid #8a6d3b;",
+      "border-radius:10px;padding:14px;width:min(92vw,520px);max-height:88vh;overflow:auto;",
+      "box-shadow:0 4px 24px rgba(0,0,0,.5);font-size:13px}",
+      ".rp-save-title{font-weight:bold;font-size:15px;margin-bottom:6px}",
+      ".rp-save-desc{margin:0 0 10px;line-height:1.5}",
+      ".rp-save-btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}",
+      ".rp-save-btns button,.rp-save-btns a{font-size:13px;padding:7px 10px;cursor:pointer;",
+      "background:#3a2f1c;color:#eadfc2;border:1px solid #8a6d3b;border-radius:6px;",
+      "text-decoration:none;display:inline-block}",
+      "#rp-save-text{width:100%;box-sizing:border-box;font-size:11px;font-family:monospace;",
+      "background:#12100b;color:#cfc4a5;border:1px solid #5c4a28;border-radius:6px;padding:6px}",
+      "#rp-save-note{margin-top:6px;min-height:1em}",
+    ].join("");
+    document.head.appendChild(style);
+    const wrap = document.createElement("div");
+    wrap.id = "rp-save-dialog";
+    wrap.hidden = true;
+    wrap.innerHTML =
+      '<div class="rp-save-card">' +
+      '<div class="rp-save-title">記録の保存</div>' +
+      '<p class="rp-save-desc">対局記録（JSONファイル）を保存します。「共有して保存」から「ファイルに保存」を選ぶのが確実です。ダウンロード、またはテキストをコピーしても保存できます（コピーの場合は、貼り付けた内容を .json ファイルとして保存してください）。</p>' +
+      '<div class="rp-save-btns">' +
+      '<button id="rp-save-share" type="button">共有して保存</button>' +
+      '<a id="rp-save-download" href="#" download>ダウンロード</a>' +
+      '<button id="rp-save-copy" type="button">テキストをコピー</button>' +
+      '<button id="rp-save-close" type="button">閉じる</button>' +
+      '</div>' +
+      '<textarea id="rp-save-text" readonly rows="6" aria-label="記録のテキスト"></textarea>' +
+      '<div id="rp-save-note"></div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    const dlg = {
+      wrap,
+      share: document.getElementById("rp-save-share"),
+      download: document.getElementById("rp-save-download"),
+      copy: document.getElementById("rp-save-copy"),
+      close: document.getElementById("rp-save-close"),
+      text: document.getElementById("rp-save-text"),
+      note: document.getElementById("rp-save-note"),
+    };
+    dlg.close.addEventListener("click", hideSaveDialog);
+    wrap.addEventListener("click", (ev) => { if (ev.target === wrap) hideSaveDialog(); });
+    dlg.share.addEventListener("click", async () => {
+      if (!saveFile) return;
+      try {
+        await navigator.share({ files: [saveFile], title: saveFile.name });
+        dlg.note.textContent = "共有しました。";
+      } catch (e) {
+        // ユーザーのキャンセル（AbortError）は失敗として扱わない
+        dlg.note.textContent = (e && e.name === "AbortError") ? "" :
+          "共有できませんでした。ダウンロードかコピーを使ってください。";
+      }
+    });
+    dlg.copy.addEventListener("click", async () => {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("no clipboard");
+        await navigator.clipboard.writeText(dlg.text.value);
+        dlg.note.textContent = "コピーしました。";
+      } catch (e) {
+        dlg.text.focus();
+        dlg.text.select();
+        let ok = false;
+        try { ok = document.execCommand("copy"); } catch (e2) { /* 選択だけでも残す */ }
+        dlg.note.textContent = ok ? "コピーしました。" :
+          "自動コピーできませんでした。テキストが選択されているので、そのままコピーしてください。";
+      }
+    });
+    saveDlg = dlg;
+    return dlg;
+  }
+  function showSaveDialog(ctx) {
+    const dlg = buildSaveDialog();
+    if (saveUrl && saveUrl !== ctx.url) { try { URL.revokeObjectURL(saveUrl); } catch (e) {} }
+    saveUrl = ctx.url || null;
+    saveFile = ctx.file || null;
+    dlg.text.value = ctx.json;
+    dlg.note.textContent = "";
+    if (ctx.url) {
+      dlg.download.href = ctx.url;
+      dlg.download.setAttribute("download", ctx.filename);
+      dlg.download.style.display = "";
+    } else {
+      dlg.download.style.display = "none";
+    }
+    dlg.share.style.display = canShareFile(saveFile) ? "" : "none";
+    dlg.wrap.hidden = false;
+  }
+  function hideSaveDialog() {
+    if (!saveDlg) return;
+    saveDlg.wrap.hidden = true;
+    if (saveUrl) { try { URL.revokeObjectURL(saveUrl); } catch (e) {} saveUrl = null; }
+    saveFile = null;
   }
 
   // ---------- 読み込みと検証 ----------

@@ -2356,7 +2356,11 @@ const unitArtSrc = HOOKS.unitArtSrc || function (u) {
 function updateUnitArt(u) {
   const img = document.getElementById("unit-art");
   if (!img) return;
-  const src = unitArtSrc(u);
+  // イラスト選択は表示専用。作品側フックが例外を投げても、呼び出し側
+  // （開始ボタン・選択解除など）の処理を止めないための防御。
+  let src = null;
+  try { src = unitArtSrc(u); } catch (e) { /* 失敗時は現在のイラストのまま */ }
+  if (!src) return;
   if (img.getAttribute("src") !== src) {
     img.src = src;
     img.alt = UNIT_ART_ALT[src] || "";
