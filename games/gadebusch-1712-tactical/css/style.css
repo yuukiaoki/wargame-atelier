@@ -1,0 +1,8 @@
+/* ガーデブッシュ 1712・戦術級 — 作品固有のスタイル（凡例の地形スウォッチのみ） */
+.sw.plain { background: #b9bd9c; }
+.sw.road { background: #e2d7b4; }
+.sw.village { background: #cbb489; }
+.sw.hill { background: #bfb183; }
+.sw.marsh { background: #8a9a6b; }
+.sw.wall { background: #9a958a; }
+.sw.sea { background: #7d9dbd; }
