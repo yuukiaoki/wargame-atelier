@@ -446,6 +446,54 @@ button#sound-toggle, button#volume-btn {
   -webkit-overflow-scrolling: touch;
 }
 #end-overlay.hidden { display: none; }
+/* 終了画面の演出拡張（SCENARIO.presentation を持つ作品のみ表示される） */
+#end-overlay .card.pres-dark {
+  background: linear-gradient(180deg, #35302a, #211d17);
+  color: #e6ddc8;
+  border-color: #141210;
+}
+#end-overlay .card.pres-dark h2 { border-bottom-color: #6b6252; }
+#end-overlay .card.pres-bright {
+  background: linear-gradient(180deg, #fffdf4, #f3e3b2);
+}
+.end-pres { margin-top: 14px; text-align: left; }
+.end-pres-img {
+  display: block;
+  width: 100%;
+  max-height: 190px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(60, 50, 30, 0.35);
+  margin-bottom: 10px;
+}
+.end-pres-img.big { max-height: 260px; }
+.end-pres-voice {
+  border-left: 3px solid #9fb0c3;
+  padding: 4px 0 4px 10px;
+  margin: 10px 0;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  line-height: 1.7;
+}
+.pres-dark .end-pres-voice { border-left-color: #6b6252; }
+.end-pres-report h3, .end-pres-epilogue h3 {
+  font-size: 15px;
+  margin: 14px 0 4px;
+  letter-spacing: 0.06em;
+}
+.end-pres-cols { display: flex; gap: 14px; flex-wrap: wrap; }
+.end-pres-side { flex: 1 1 190px; }
+.end-pres-side h4 { margin: 4px 0; font-size: 14px; }
+.end-pres-side ul { margin: 4px 0 8px; padding-left: 18px; line-height: 1.6; }
+.end-pres-flags { margin: 6px 0; line-height: 1.9; }
+.end-pres-flag { vertical-align: middle; margin-right: 4px; border-radius: 2px; }
+.end-pres-note { margin: 4px 0; line-height: 1.6; }
+.end-pres-history {
+  background: rgba(120, 100, 60, 0.13);
+  padding: 8px 10px;
+  border-radius: 6px;
+  line-height: 1.7;
+}
+.end-pres-epilogue p { line-height: 1.8; }
 .card {
   background: linear-gradient(180deg, #fffdf4, #f7efdb);
   border: 2px solid #5d6a7a;

@@ -1137,7 +1137,7 @@ return false;
 function judgeAtEnd() {
 judgeByPoints(`${SCENARIO.maxTurns}ターン終了。`);
 }
-function endGame(winner, baseTitle, text) {
+function endGame(winner, baseTitle, text, pres) {
 OpLog.record("end", { winner, title: baseTitle });
 state.phase = "over";
 state.winner = winner;
@@ -1146,13 +1146,218 @@ const title = winner === "draw"? baseTitle:
 document.getElementById("end-title").textContent = title;
 document.getElementById("end-text").textContent = text;
 document.getElementById("end-overlay").classList.remove("hidden");
+// 演出拡張（任意・表示専用）： SCENARIO.presentation を持ち、呼び出し側が
+// pres（{ band, level, special }）を渡した作品だけが対象。band は作品側の
+// 判定帯キー、level はプレイヤー視点の判定帯（-3..3）。演出の選択は
+// 勝者・帯・最終状態から決定的に導かれ、判定には一切使わない。
+// pres の無い作品・呼び出しは従来表示のまま（フォールバック）。
+const presOn = !!(SCENARIO.presentation && pres);
+clearEndPresentation();
+endStormHold = presOn && (!!pres.special || (typeof pres.level === "number" && pres.level <= 0));
+if (presOn) renderEndPresentation(winner, pres);
+if (presOn) endPresentationSound(winner, pres);
 // 終了の軍楽：勝者の軍の行進曲を1回流す（勝敗ジングルの代わり）。
 // 引き分けでは軍楽は流さず、従来どおりの敗北ジングルのみ。
-if (winner === "draw") sfx("lose");
+else if (winner === "draw") sfx("lose");
 else sfx("music", winner);
 log(`■ ${baseTitle}：${text}`);
 updateStatus();
 draw();
+}
+
+// ---------- 終了画面の演出拡張（表示専用） ----------
+// 終了時の吹雪を残すかどうか（敗北・引き分けの結末で風雪を長く残す）。
+// state には入れない（盤面ハッシュに影響させないためのモジュール変数）。
+let endStormHold = false;
+function endCardEl() {
+try { return document.querySelector("#end-overlay .card"); } catch (e) { return null; }
+}
+function clearEndPresentation() {
+try {
+const old = document.getElementById("end-presentation");
+if (old && old.remove) old.remove();
+const card = endCardEl();
+if (card) { card.classList.remove("pres-dark"); card.classList.remove("pres-bright"); }
+} catch (e) { /* 演出の後始末の失敗は無視する */ }
+}
+// 終了時点のユニット最終状態からの表示専用の集計（判定には使わない）。
+// 壊滅した大隊・戦隊（砲兵と将軍単独の大隊は除く）、戦死した将軍、
+// 失った砲兵隊、脱出に成功したユニット数を陣営ごとに数える。
+function endSideAggregate(side) {
+const groups = new Map();
+for (const u of state.units) {
+if (u.side !== side || !u.bn || u.type === "gen" || u.type === "art") continue;
+if (!groups.has(u.bn)) groups.set(u.bn, []);
+groups.get(u.bn).push(u);
+}
+const destroyed = [], destroyedReps = [];
+for (const us of groups.values()) {
+if (us.length && us.every(u => !u.alive && !u.escaped)) {
+const rep = us.find(u => u.type === "cmd") || us[0];
+destroyed.push(rep.bnName || rep.name);
+destroyedReps.push(rep);
+}
+}
+const deadGenerals = state.units.filter(u => u.side === side &&
+(u.type === "gen" || u.general || u.hq) && !u.alive && !u.escaped).map(u => u.name);
+const artLost = state.units.filter(u => u.side === side && u.type === "art" && !u.alive && !u.escaped).length;
+const escaped = state.units.filter(u => u.side === side && u.escaped).length;
+return { destroyed, destroyedReps, deadGenerals, artLost, escaped };
+}
+function endSideReportEl(side, agg) {
+const div = document.createElement("div");
+div.className = "end-pres-side";
+const h = document.createElement("h4");
+h.textContent = sideLabel(side);
+div.appendChild(h);
+const ul = document.createElement("ul");
+const items = [];
+if (agg.destroyed.length) items.push(`壊滅した大隊・戦隊： ${agg.destroyed.join("、")}`);
+if (agg.deadGenerals.length) items.push(`戦死した将軍： ${agg.deadGenerals.join("、")}`);
+if (agg.artLost) items.push(`失った砲兵隊： ${agg.artLost}隊`);
+if (agg.escaped) items.push(`脱出に成功： ${agg.escaped}ユニット`);
+if (!items.length) items.push("壊滅した大隊はない");
+for (const t of items) {
+const li = document.createElement("li");
+li.textContent = t;
+ul.appendChild(li);
+}
+div.appendChild(ul);
+return div;
+}
+// 失われた連隊旗：壊滅した大隊の旗を、既存の決定的な旗生成で小さく並べる
+function endFlagsEl(aggs) {
+const rows = [];
+for (const side of ["sweden", FOE_SIDE]) {
+const agg = aggs[side];
+if (!agg || !agg.destroyedReps.length) continue;
+const row = document.createElement("div");
+row.className = "end-pres-flags";
+const lab = document.createElement("span");
+lab.textContent = `${sideLabel(side)}の失った連隊旗 ${agg.destroyedReps.length}旒： `;
+row.appendChild(lab);
+for (const rep of agg.destroyedReps) {
+const cv = document.createElement("canvas");
+cv.width = 30;
+cv.height = 19;
+cv.className = "end-pres-flag";
+if (cv.setAttribute) cv.setAttribute("title", rep.bnName || rep.name);
+row.appendChild(cv);
+try {
+const c2 = cv.getContext("2d");
+if (c2) drawFlagCloth(c2, 0, 0, 30, 19, flagSpec(rep), flagKeyOf(rep));
+} catch (e) { /* 旗の描画失敗は無視する */ }
+}
+rows.push(row);
+}
+if (!rows.length) return null;
+const wrap = document.createElement("div");
+for (const r of rows) wrap.appendChild(r);
+return wrap;
+}
+// 戦報：終了時の実データから自動生成する表示専用の集計表。
+// 作品固有の特記（捕虜・鹵獲砲など）は GAME_HOOKS.endReport が行を返す。
+function buildEndReportEl(P) {
+const wrap = document.createElement("div");
+wrap.className = "end-pres-report";
+const h = document.createElement("h3");
+h.textContent = P.reportTitle || "戦報";
+wrap.appendChild(h);
+const aggs = {};
+for (const side of ["sweden", FOE_SIDE]) aggs[side] = endSideAggregate(side);
+const cols = document.createElement("div");
+cols.className = "end-pres-cols";
+for (const side of ["sweden", FOE_SIDE]) cols.appendChild(endSideReportEl(side, aggs[side]));
+wrap.appendChild(cols);
+const flags = endFlagsEl(aggs);
+if (flags) wrap.appendChild(flags);
+if (HOOKS.endReport) {
+const lines = HOOKS.endReport() || [];
+for (const line of lines) {
+const p = document.createElement("p");
+p.className = "end-pres-note";
+p.textContent = line;
+wrap.appendChild(p);
+}
+}
+return wrap;
+}
+function renderEndPresentation(winner, pres) {
+try {
+const P = SCENARIO.presentation;
+const band = (pres.special ? P.special : null) || (P.bands && P.bands[pres.band]) || null;
+const card = endCardEl();
+const host = card || document.getElementById("end-overlay");
+if (!host) return;
+const lv = typeof pres.level === "number" ? pres.level : 0;
+// 画面の基調：決定的勝利は明るく、大敗・特殊終了は暗く
+if (card) {
+if (pres.special || lv <= -2) card.classList.add("pres-dark");
+else if (lv >= 3) card.classList.add("pres-bright");
+}
+const box = document.createElement("div");
+box.id = "end-presentation";
+box.className = "end-pres";
+if (band && band.image) {
+const img = document.createElement("img");
+img.className = "end-pres-img" + ((lv >= 3 || lv <= -3 || pres.special) ? " big" : "");
+img.src = band.image;
+img.alt = band.imageAlt || "";
+box.appendChild(img);
+}
+if (band && band.voice) {
+const vk = state.player === "sweden" ? "sweden" : state.player === FOE_SIDE ? "foe" :
+(winner === FOE_SIDE ? "foe" : "sweden");
+const vtext = typeof band.voice === "string" ? band.voice : band.voice[vk];
+if (vtext) {
+const vp = document.createElement("p");
+vp.className = "end-pres-voice";
+vp.textContent = vtext;
+box.appendChild(vp);
+}
+}
+box.appendChild(buildEndReportEl(P));
+if (band && band.history) {
+const hp = document.createElement("p");
+hp.className = "end-pres-history";
+hp.textContent = "史実では ― " + band.history;
+box.appendChild(hp);
+}
+if (band && band.epilogue) {
+const ed = document.createElement("div");
+ed.className = "end-pres-epilogue";
+const eh = document.createElement("h3");
+eh.textContent = "その後";
+const ep = document.createElement("p");
+ep.textContent = band.epilogue;
+ed.appendChild(eh);
+ed.appendChild(ep);
+box.appendChild(ed);
+}
+const again = document.getElementById("again");
+if (card && again && card.insertBefore) card.insertBefore(box, again);
+else host.appendChild(box);
+} catch (e) { /* 演出の描画失敗で対局終了を妨げない */ }
+}
+// 終了演出の音：判定帯（プレイヤー視点）で出し分ける
+function endPresentationSound(winner, pres) {
+const lv = typeof pres.level === "number" ? pres.level : 0;
+if (pres.special || lv <= -3) { sfx("bell"); return; }
+if (lv === -2) { presMusicShort(winner, 3.2); sfx("bell", 3.4); return; }
+if (lv === -1) { presMusicShort(winner, 5); return; }
+if (lv === 0) { sfx("distantDrums"); return; }
+if (lv === 1) { presMusicShort(winner, 6.5); return; }
+sfx("music", winner);
+if (lv >= 3) sfx("cheer", 0.7);
+}
+function presMusicShort(side, sec) {
+try {
+if (typeof Snd !== "undefined" && Snd && typeof Snd.musicShort === "function") {
+Snd.musicShort(side, sec);
+return;
+}
+} catch (e) { /* 短縮版が使えなければ通常の軍楽に落とす */ }
+sfx("music", side);
 }
 
 // ---------- AI難易度（0.16） ----------
@@ -3564,7 +3769,7 @@ function updateFx(dt, now) {
   }
   for (const [id, t0] of wobbleFx) if (now - t0 > 650) wobbleFx.delete(id);
   for (const [id, l] of lungeFx) if (now - l.t0 > 500) lungeFx.delete(id);
-  const storm = isBlizzard() && state.phase !== "over";
+  const storm = isBlizzard() && (state.phase !== "over" || endStormHold);
   if (storm) updateSnow(dt, canvas.width, canvas.height, now);
   sfx("syncSnow", storm);
 }

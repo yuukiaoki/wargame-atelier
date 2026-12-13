@@ -492,6 +492,33 @@
       tone(t + 1.2, "sine", 110, 55, 0.7, 0.12);
     } catch (e) {}
   }
+  // 弔鐘：低い基音に非整数倍音を重ねた鐘の音。delay 秒後に一打、
+  // 間を置いて弱くもう一打。敗北・総司令官戦死など重い結末用。
+  function bell(delay) {
+    try {
+      if (!ready()) return;
+      var t0 = ctx.currentTime + (delay || 0);
+      var strike = function (t, vol) {
+        tone(t, "sine", 196, 195, 3.4, vol);
+        tone(t, "sine", 98, 97, 3.8, vol * 0.55);
+        tone(t, "sine", 392, 388, 2.2, vol * 0.38);
+        tone(t, "sine", 539, 532, 1.5, vol * 0.16);
+        tone(t, "sine", 742, 730, 0.9, vol * 0.08);
+      };
+      strike(t0, 0.34);
+      strike(t0 + 1.9, 0.20);
+    } catch (e) {}
+  }
+  // 遠の太鼓：間を置いた弱い三打。決着のつかない結末用。
+  function distantDrums() {
+    try {
+      if (!ready()) return;
+      var t = ctx.currentTime;
+      drum(t, 0.10, 130);
+      drum(t + 0.55, 0.07, 122);
+      drum(t + 1.25, 0.05, 115);
+    } catch (e) {}
+  }
 
   // ---------- 風音（吹雪の環境音ループ） ----------
   // ノイズ → ローパス（＋ハイパスで低音を落とす）→ ゲイン。
@@ -689,6 +716,30 @@
       playClip(musicEl(side));
     } catch (e) { /* 再生の失敗は無視する（ゲーム動作に影響させない） */ }
   }
+  // 行進曲の短縮版：sec 秒かけてフェードアウトして止める。辛勝や
+  // 敗北の結末で、勝者の軍楽を長く聞かせないために使う。
+  function musicShort(side, sec) {
+    try {
+      if (!on) return;
+      if (!MUSIC_SRC[side]) return;
+      stopMusic();
+      stopOrder();
+      var a = musicEl(side);
+      if (!a) return;
+      playClip(a);
+      var full = volMul();
+      var steps = 6, i = 0;
+      var iv = setInterval(function () {
+        i++;
+        try { a.volume = full * Math.max(0, 1 - i / steps); } catch (e) {}
+        if (i >= steps) {
+          clearInterval(iv);
+          stopOne(a);
+          try { a.volume = full; } catch (e) {}
+        }
+      }, Math.max(60, ((sec || 4) * 1000) / steps));
+    } catch (e) { /* 再生の失敗は無視する（ゲーム動作に影響させない） */ }
+  }
   // マスター音量を両系統（合成のマスターゲイン／声ファイルの volume）へ反映
   function applyVolume() {
     try {
@@ -771,6 +822,9 @@
     orderPl: orderPl,
     gapa: gapa,
     music: music,
+    musicShort: musicShort,
+    bell: bell,
+    distantDrums: distantDrums,
     phase: phase,
     alarm: alarm,
     win: win,
