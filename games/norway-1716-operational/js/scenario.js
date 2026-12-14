@@ -32,7 +32,7 @@ const SCENARIO = {
   id: "norway-1716-operational",
   title: "ノルウェー攻略戦 1716",
   subtitle: "カール12世のノルウェー侵攻 ― 作戦級",
-  version: "0.11",
+  version: "0.12",
   cols: 16,
   rows: 24,
   maxTurns: 20,

@@ -18,6 +18,10 @@ function hexCenter(col, row) {
   const w = Math.sqrt(3) * HEX.size;
   return { x: w * (col + 0.5 * (row & 1)) + w / 2, y: HEX.size * (1.5 * row + 1) };
 }
+// 盤面全体のワールド寸法（ヘックスの外接まで含む）。表示フィットの計算専用で、
+// ゲームロジック（隣接・距離・補給）はヘックス座標のみで決まる。
+const WORLD_W = Math.sqrt(3) * HEX.size * (SCENARIO.cols + 0.5);
+const WORLD_H = HEX.size * (1.5 * (SCENARIO.rows - 1) + 2);
 function neighbors(col, row) {
   const d = (row & 1)
     ? [[1, 0], [-1, 0], [1, -1], [0, -1], [1, 1], [0, 1]]
@@ -1103,7 +1107,7 @@ function runAiDenmark() {
 }
 
 /* ================= 描画 ================= */
-const view = { scale: 1, ox: 0, oy: 0 };
+const view = { scale: 1, ox: 0, oy: 0, fit: true };
 const SIDE_COLOR = { sweden: "#26548f", denmark: "#a33327" };
 const SIDE_LABEL = { sweden: "スウェーデン軍", denmark: "デンマーク＝ノルウェー軍" };
 const TYPE_LABEL = { inf: "歩兵連隊", cav: "騎兵連隊", art: "野戦砲兵隊", siege: "攻城砲兵隊", hq: "司令部", garrison: "守備隊", fleet: "戦隊", convoy: "輸送船団" };
@@ -1330,10 +1334,43 @@ function onMapClick(ev) {
   const mine = unitsAt(c, r).filter(e => e.side === state.player);
   selectUnit(mine[0] || null);
 }
+// 手動表示中の倍率・位置を、盤面が画面から失われない範囲に締め直す
+function clampView() {
+  const cv = document.getElementById("map");
+  if (!cv || !cv.width || !cv.height) return;
+  const w = WORLD_W * view.scale, h = WORLD_H * view.scale;
+  view.ox = w <= cv.width ? (cv.width - w) / 2 : Math.min(0, Math.max(cv.width - w, view.ox));
+  view.oy = h <= cv.height ? (cv.height - h) / 2 : Math.min(0, Math.max(cv.height - h, view.oy));
+}
+// フィット表示：盤面全体が等倍のままキャンバスに収まる倍率・位置にする
 function fitView() {
   const cv = document.getElementById("map");
-  view.scale = 1; view.ox = 0; view.oy = 0;
+  if (!cv || !cv.width || !cv.height) return;
+  view.fit = true;
+  view.scale = Math.min(cv.width / WORLD_W, cv.height / WORLD_H);
+  view.ox = (cv.width - WORLD_W * view.scale) / 2;
+  view.oy = (cv.height - WORLD_H * view.scale) / 2;
   draw();
+}
+// キャンバスの backing store を #map-area の実寸（× devicePixelRatio、
+// 上限2・下限1）に合わせる。共通CSS（shared/css/common.css）が canvas を
+// 領域いっぱいに広げるため、backing store を追従させないと縦横別々に
+// 引き伸ばされてヘックスが歪む（0.11 の不具合、0.12 で修正。戦術級
+// エンジンの resizeMapCanvas と同じ考え方）。フィット中なら再フィットし、
+// 手動表示中なら倍率・位置を保ったまま範囲だけ締め直す。
+function resizeMapCanvas() {
+  const area = document.getElementById("map-area");
+  const cv = document.getElementById("map");
+  if (!area || !cv || !area.getBoundingClientRect) return;
+  const rect = area.getBoundingClientRect();
+  const w = Math.floor(rect.width), h = Math.floor(rect.height);
+  if (!w || !h) return;
+  const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+  if (cv.width !== bw) cv.width = bw;
+  if (cv.height !== bh) cv.height = bh;
+  if (view.fit) fitView();
+  else { clampView(); draw(); }
 }
 function boot() {
   // 開始オーバーレイの背後に盤面を見せるための仮状態
@@ -1348,25 +1385,40 @@ function boot() {
   for (let r = 0; r < SCENARIO.rows; r++) for (let c = 0; c < SCENARIO.cols; c++) {
     if (isPlace(c, r) || isFortress(c, r)) state.holder[key(c, r)] = "denmark";
   }
+  resizeMapCanvas();
   draw();
   const cv = document.getElementById("map");
+  window.addEventListener("resize", resizeMapCanvas);
+  const mapAreaEl = document.getElementById("map-area");
+  if (mapAreaEl && window.ResizeObserver) new ResizeObserver(() => resizeMapCanvas()).observe(mapAreaEl);
   cv.addEventListener("click", onMapClick);
   let drag = null;
-  cv.addEventListener("pointerdown", (ev) => { drag = { x: ev.clientX, y: ev.clientY, ox: view.ox, oy: view.oy, moved: false }; });
+  cv.addEventListener("pointerdown", (ev) => {
+    const rect = cv.getBoundingClientRect();
+    drag = {
+      x: ev.clientX, y: ev.clientY, ox: view.ox, oy: view.oy, moved: false,
+      kx: rect.width ? cv.width / rect.width : 1, ky: rect.height ? cv.height / rect.height : 1,
+    };
+  });
   cv.addEventListener("pointermove", (ev) => {
     if (!drag) return;
-    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
-    if (drag.moved) { view.ox = drag.ox + dx; view.oy = drag.oy + dy; draw(); }
+    if (Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) > 6) drag.moved = true;
+    if (drag.moved) {
+      view.fit = false;
+      view.ox = drag.ox + (ev.clientX - drag.x) * drag.kx;
+      view.oy = drag.oy + (ev.clientY - drag.y) * drag.ky;
+      clampView(); draw();
+    }
   });
   cv.addEventListener("pointerup", () => { setTimeout(() => { drag = null; }, 0); });
   cv.addEventListener("wheel", (ev) => {
     ev.preventDefault();
-    view.scale = Math.max(0.6, Math.min(2.5, view.scale * (ev.deltaY < 0 ? 1.1 : 0.9)));
-    draw();
+    view.fit = false;
+    view.scale = Math.max(0.2, Math.min(6, view.scale * (ev.deltaY < 0 ? 1.1 : 0.9)));
+    clampView(); draw();
   }, { passive: false });
-  document.getElementById("zoom-in").addEventListener("click", () => { view.scale = Math.min(2.5, view.scale * 1.2); draw(); });
-  document.getElementById("zoom-out").addEventListener("click", () => { view.scale = Math.max(0.6, view.scale / 1.2); draw(); });
+  document.getElementById("zoom-in").addEventListener("click", () => { view.fit = false; view.scale = Math.min(6, view.scale * 1.2); clampView(); draw(); });
+  document.getElementById("zoom-out").addEventListener("click", () => { view.fit = false; view.scale = Math.max(0.2, view.scale / 1.2); clampView(); draw(); });
   document.getElementById("zoom-fit").addEventListener("click", fitView);
   document.getElementById("end-phase").addEventListener("click", () => { if (state.started) endPhase(); });
   document.getElementById("start-game").addEventListener("click", () => {

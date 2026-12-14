@@ -223,7 +223,8 @@ const OpReplay = (() => {
   }
   function setup(rec) {
     if (!rec || rec.kind !== "wargame-atelier-replay") { setStatus("記録の形式が違います。", true); return false; }
-    if (rec.game !== SCENARIO.id || rec.version !== SCENARIO.version || rec.engine !== "op-1") {
+    // 0.11 の記録は形式・ロジックとも互換（0.12 は表示のみの修正）のため受け付ける
+    if (rec.game !== SCENARIO.id || (rec.version !== SCENARIO.version && rec.version !== "0.11") || rec.engine !== "op-1") {
       setStatus(`版が一致しない記録です（記録：${rec.game} ${rec.version}／現在：${SCENARIO.id} ${SCENARIO.version}）。`, true);
       return false;
     }
