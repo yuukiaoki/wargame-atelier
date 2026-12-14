@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NORWAY 1716 ノルウェー攻略戦・作戦級 — ヘックスウォーゲーム</title>
+<link rel="stylesheet" href="../../shared/css/common.css?v=20261214-pres1">
+<link rel="stylesheet" href="css/style.css?v=20261214-op1">
+</head>
+<body>
+<header>
+  <h1><span class="h1-main">NORWAY 1716</span> <span class="h1-jp">ノルウェー攻略戦・作戦級</span> <span class="h1-ver">0.11</span></h1>
+  <div id="status-bar">
+    <span id="turn-info">第1週／全20週</span>
+    <span id="phase-info">スウェーデン軍の番</span>
+    <span id="weather-info"></span>
+    <span id="morale-info"></span>
+    <span id="bridge-info"></span>
+  </div>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <div id="map-row">
+      <div id="map-area">
+<canvas id="map" width="760" height="970"></canvas>
+    <div id="zoom-float">
+      <button id="zoom-in" type="button" aria-label="拡大">＋</button>
+      <button id="zoom-out" type="button" aria-label="縮小">－</button>
+      <button id="zoom-fit" type="button" aria-label="全体表示">全体</button>
+      <button id="end-phase" type="button" title="フェイズ終了（Space）" aria-label="フェイズ終了">⏭</button>
+      <div id="end-phase-label" aria-hidden="true">フェイズ終了</div>
+    </div>
+    <div id="compass" aria-hidden="true">
+      <svg id="compass-arrow" viewBox="0 0 40 72" role="img" aria-label="北">
+        <text x="20" y="13" text-anchor="middle" font-size="13" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" fill="#22344a">N</text>
+        <polygon points="20,17 20,42 27.5,42" fill="#22344a" />
+        <rect x="19.3" y="17" width="1.4" height="49" fill="#22344a" />
+        <rect x="11" y="54.5" width="18" height="1.6" fill="#22344a" />
+        <rect x="14.5" y="61" width="11" height="1.6" fill="#22344a" />
+      </svg>
+    </div>
+      </div>
+      <div id="side-area">
+    <section id="unit-info" class="side-panel">
+      <button id="unit-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>ユニット情報</h2>
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。遊び方は操作バーの「ヘルプ」ボタンからいつでも開けます。</p>
+      <div id="unit-actions"></div>
+    </section>
+    <section id="legend" class="side-panel hidden-panel">
+      <button id="legend-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地（移動コスト2）</li>
+        <li><span class="sw road"></span>街道（移動コスト1）</li>
+        <li><span class="sw forest"></span>森林（コスト3・防御×1.3）</li>
+        <li><span class="sw mountain"></span>山岳（コスト5・防御×1.4。砲兵は進入不可）</li>
+        <li><span class="sw sea"></span>海（海上ユニットのみ）</li>
+        <li><span class="sw village"></span>都市・港町・町（コスト1・防御×1.2〜1.3）</li>
+      </ul>
+      <p class="note">盤面は画面の上が北です。西（左）はオスロ・フィヨルドと海、東（右）がスウェーデン国境です。1ヘックスは約12.5km、1ターンは1週間です。北端のクリスチャニアとアーケシュフース要塞がスウェーデン軍の目標、南東のデュネキーレン停泊地が補給の急所です。</p>
+      <p class="note"><strong>作戦級のルール</strong>：ユニットは連隊級です。自軍ユニットを選ぶと移動できるヘックスが光ります。敵に隣接してクリックすると攻撃します（隣接する味方も支援攻撃に加わります）。補給は補給源（スウェーデンは国境と、船団が荷揚げ中の占領港／デンマーク＝ノルウェーは保持する都市・要塞）から街道と地形をたどって届きます。ユニットの右上の点が補給状態（緑＝あり、黄＝不足、赤＝切れ）です。詳細は RULEBOOK を参照。</p>
+    </section>
+    <section id="log-wrap" class="side-panel hidden-panel">
+      <button id="log-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+    <section id="help-panel" class="side-panel hidden-panel">
+      <button id="help-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>遊び方</h2>
+      <p>1716年、カール12世のノルウェー侵攻を作戦級（1ヘックス約12.5km、1ターン1週間、全20週）で描くゲームです。スウェーデン軍はクリスチャニアを落とし、アーケシュフース要塞を攻め落とさなければなりません。ただし補給は国境からの長い街道と、海を渡る輸送船団に懸かっています。要塞の攻城砲は船で運ぶのが速く、陸路は遅い。デンマーク＝ノルウェー軍は要塞を守り、時間を稼ぎ、入港した船団を艦隊で襲って補給を断ちます。</p>
+      <p>操作：自軍フェイズに、ユニットを選んで光ったヘックスへ移動、敵に隣接してクリックで攻撃（隣接する味方ユニットが支援します）です。船団は港に隣接する海ヘックスで「入港・荷揚げ」でき、入港中の占領港は補給源になります。停泊中の船団は襲撃に弱いので護衛戦隊を付けてください。攻城砲兵隊は入港中の船団に積載でき、別の港で陸揚げできます。補給切れの部隊は「現地徴発」で1週凌げますが、町の民心が下がります。スウェーデン軍の陸上ユニットは国境ヘックスから離脱でき、「撤退を宣言」すればその時点で戦役を終えます。</p>
+      <p>攻城：歩兵などがアーケシュフースに隣接すると、スウェーデン軍フェイズの終わりに攻城が前進します（攻城砲が隣接すると速い）。前進度が満ちると突破口が開き、強襲できます。要塞を完全に包囲すると守備隊の食糧が減り、尽きれば降伏します。デンマーク軍が近づくと攻城の前進は鈍ります。</p>
+      <p>対局記録は操作バーの「記録を保存」で JSON に保存でき、「記録を開く」で再生できます（再生終了時にハッシュで再現を照合します）。</p>
+    </section>
+      </div>
+    </div>
+    <section id="controls">
+      <button id="toggle-unit" type="button">情報</button>
+      <button id="toggle-legend" type="button">地形</button>
+      <button id="toggle-log" type="button">ログ</button>
+      <button id="toggle-help" type="button">ヘルプ</button>
+      <button id="declare-withdrawal" type="button">撤退を宣言（スウェーデン）</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+    <section id="replay-bar"></section>
+  </div>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <div class="title-block">
+      <div class="title-main">NORWAY <span class="title-year">1716</span></div>
+      <div class="title-sub">Fälttåget i Norge</div>
+      <div class="title-jp">ノルウェー攻略戦 ・ 作戦級 <span class="title-ver">0.11</span></div>
+    </div>
+    <p>1716年3月、カール12世はノルウェーへ侵攻した。クリスチャニア（現オスロ）の市街は落ちたが、海に臨むアーケシュフース要塞は落ちなかった。攻城砲は海を渡る船団に懸かり、その船団はデュネキーレンの停泊地でデンマーク艦隊の襲撃を受けた。補給を断たれた侵攻軍は、夏の終わりを待たずに国境へ退いた。</p>
+    <p><strong>作戦級</strong>：本作は1ヘックス約12.5km・1ターン1週間の作戦級ゲームです。勝敗を決めるのは会戦ではなく、補給線・攻城・船団と時間です。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
+    <p><strong>目的</strong>：スウェーデン軍はアーケシュフースを落とすか、占領を長く維持する。デンマーク＝ノルウェー軍は要塞を守り切り、スウェーデンの補給を断ち、時間を稼ぐ。</p>
+    <h3>指揮する軍</h3>
+    <label><input type="radio" name="side" value="sweden" checked> スウェーデン軍でプレイ — 国境を越えてクリスチャニアを落とし、船団で攻城砲を運んでアーケシュフースを攻めよ。ただし補給線は細く、船団を失えば戦役は崩れる</label>
+    <label><input type="radio" name="side" value="denmark"> デンマーク＝ノルウェー軍でプレイ — 要塞と都市を守り、野戦軍で攻囲軍に圧力をかけ、艦隊で入港した船団を襲って補給を断て。野戦の勝利は必須ではない</label>
+    <h3>AIの難易度</h3>
+    <label><input type="radio" name="difficulty" value="A"> A（つよい）— 護衛を船団に付け、襲撃の時機を選び、支援攻撃を集めるAI</label>
+    <label><input type="radio" name="difficulty" value="B" checked> B（ふつう）— 補給と攻城の基本を押さえて戦うAI</label>
+    <label><input type="radio" name="difficulty" value="C"> C（やさしい）— 護衛が船団を離れ、攻撃の判断も粗い入門向けのAI</label>
+    <p class="note">難易度の差は「判断の質」だけです。戦力・ダイスなどの数値は一切変わりません。</p>
+    <h3>キーボードショートカット</h3>
+    <p class="note">Space：フェイズ終了　＋／－：拡大／縮小　0（全体ボタン）：全体表示</p>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化で、史実の確定値は要確認のものを含みます。</p>
+    <p class="note"><a href="https://github.com/yuukiaoki/wargame-atelier/blob/main/games/norway-1716-operational/README.md" target="_blank" rel="noopener">README（典拠・設計ノート）</a></p>
+  </div>
+</div>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <div id="end-pres" class="end-pres"></div>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261214-op1"></script>
+<script src="../../shared/js/rng.js?v=20261210-replay1"></script>
+<script src="js/op-replay.js?v=20261214-op1"></script>
+<script src="js/op-engine.js?v=20261214-op1"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+/* ノルウェー攻略戦 1716・作戦級 — 作品固有のスタイル（共通部は shared/css/common.css） */
+#unit-actions { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+#unit-actions button { font-size: 13px; padding: 6px 10px; }
+#replay-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+#replay-bar button { font-size: 13px; padding: 6px 10px; }
+#replay-bar .replay-status { flex-basis: 100%; font-size: 13px; color: #5a4a2a; min-height: 1.2em; }
+.sw.mountain { background: #a49a86; }
+.sw.sea { background: #7fa3bd; }
