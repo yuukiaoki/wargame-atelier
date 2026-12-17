@@ -342,3 +342,10 @@ Northern War 1700–21』、Konstam『Poltava 1709』）から抽出した設計
 - 差し替え：同一構図・画調・軍装のまま季節だけを真夏に改めた絵を、同名・同寸法（2240×1120／2736×912）で新規作成した（AI生成の水彩画）。緑のステップ、行軍の土埃、夏の空に改め、雪は除いた。表示素材のみの変更で、ルール・判定・乱数は無変更。版は 0.36 → 0.37（`index.html` の版表示と `js/scenario.js` の version を更新し、`css/style.css` のキャッシュバスターも更新）。
 - 未変更の残件：ユニット情報パネル用の画材（`cavalry-charge.webp`、`artillery-battery.webp`、`russian-cavalry.webp`、`russian-artillery.webp`）も確認したところ雪景色だったが、今回の対象は開始画面の2点に限ったため、そのまま残した（今後の課題として記録する）。
 - 検証：開始画面のスクリーンショットで新しいイラストが表示されることを確認した（~/workspace/poltava-1709-v037-start.png）。
+
+## 14. ユニット情報パネル画材の季節差し替え（2026-12-17、0.38）
+
+- 経緯：開始画面の陣営イラスト（0.37）に続き、「ユニット情報パネルの絵も夏・秋の12作で差し替えてください」とのユーザー指示を受けた。本作分を実施する。
+- 対象と確認：パネル画材は `js/scenario.js` の unitArt マッピング（歩兵・砲兵・騎兵×両軍の6点）。歩兵2点（`carolean-march.webp`、`russian-line.webp`）は 0.37 で差し替え済み。残る4点を実物で再確認したところ、いずれも雪景色だった：`cavalry-charge.webp`（吹雪の中を突撃するスウェーデン騎兵）、`artillery-battery.webp`（雪原で砲撃するスウェーデン砲兵）、`russian-cavalry.webp`（雪原を駆けるロシア竜騎兵）、`russian-artillery.webp`（雪の土塁で砲撃するロシア砲兵）。
+- 差し替え：4点とも、元の構図・画調（水彩の戦史イラスト）・軍装を保ったまま季節だけを真夏に描き直した絵（AI生成）に、同名・同寸法（1920×1280／1920×1280／2736×912／1920×1280）で差し替えた。緑のステップと土埃、開けた川、夏の森と夏空に改め、雪・防寒具は除いた。ロシア側2点はプルートと同一ファイルのため、同じ夏絵を両作に配置した。表示素材のみの変更で、ルール・判定・乱数は無変更。版は 0.37 → 0.38（`index.html` の版表示と `js/scenario.js` の version を更新）。
+- 検証：ヘッドレス Chrome（CDP）で対局を開始し、盤面のユニットを実クリックで選んで情報パネルを確認した。スウェーデン騎兵→`cavalry-charge.webp`、ロシア砲兵→`russian-artillery.webp`、ロシア騎兵→`russian-cavalry.webp`、スウェーデン砲兵→`artillery-battery.webp` の4点すべてで新しい絵が読み込まれ表示されることを確認した（~/workspace/poltava-1709-tactical-panel-sweden-cav.png、~/workspace/poltava-1709-tactical-panel-russia-art.png）。
