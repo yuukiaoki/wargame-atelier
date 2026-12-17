@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>PRUTH 1711 プルート・戦術級 — ヘックスウォーゲーム</title>
-<link rel="stylesheet" href="../../shared/css/common.css?v=20261217-pruth3">
-<link rel="stylesheet" href="css/style.css?v=20261217-pruth3">
+<link rel="stylesheet" href="../../shared/css/common.css?v=20261217-pruth4">
+<link rel="stylesheet" href="css/style.css?v=20261217-pruth4">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">PRUTH 1711</span> <span class="h1-jp">プルート・戦術級</span> <span class="h1-ver">0.13</span></h1>
+  <h1><span class="h1-main">PRUTH 1711</span> <span class="h1-jp">プルート・戦術級</span> <span class="h1-ver">0.14</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 24</span>
     <span id="phase-info">オスマン軍フェイズ</span>
@@ -63,7 +63,7 @@
         <li><span class="sw river"></span>プルート川</li>
       </ul>
       <p class="note">盤面は史実の方位どおり北を上にして表示します。画面の上が北、下が南（オスマン軍主力の来路）、左が西（ヤシ方面）、右が東（プルート川）です。ロシア軍は中央東寄りの野営陣地に籠もり、オスマン軍は南・西・北の三方から包囲します。ロシア軍を選んだ場合、盤面は180°回転して自軍が下側に表示されます。方位はマップ右上の方位表示で確認できます。</p>
-      <p class="note">ユニットの色: 緑＝ロシア軍、紅＝オスマン軍、青緑＝クリミア・タタール。枠の色は所属大隊を表す。ユニット情報パネルの図版は同時代の汎用画材である（オスマン側は専用画材がないため汎用画材を、ロシア側は本シリーズ既存のロシア軍画材を使う）。</p>
+      <p class="note">ユニットの色: 緑＝ロシア軍、紅＝オスマン軍、青緑＝クリミア・タタール。枠の色は所属大隊を表す。ユニット情報パネルの図版について：オスマン歩兵は専用画材（イェニチェリ）、その他のオスマン側兵種は同時代の汎用画材を、ロシア側は本シリーズ既存のロシア軍画材を使う。</p>
       <p class="note"><strong>戦術級のルール</strong>：歩兵は大隊（大隊長＋中隊）で戦い、ユニットの黄の楔が正面で、正面は楔の先の2ヘックス（正面ペア）。正面ペアへの移動は通常コスト、側面は旋回コスト増、背面はさらに重くなります。旋回（60°）の移動力消費は兵種と隊形で変わります（騎兵1・縦隊歩兵1・横隊銃兵2・横隊パイク3・砲兵4・指揮官0）。歩兵は横隊／縦隊／方陣を切り替えでき、方陣は全方向が正面で対騎兵に強い代わりに移動できず、砲撃に弱くなります。詳細は RULEBOOK を参照。</p>
     </section>
     <section id="log-wrap" class="side-panel hidden-panel">
@@ -111,7 +111,7 @@
     <div class="title-block">
       <div class="title-main">PRUTH <span class="title-year">1711</span></div>
       <div class="title-sub">スタニレシュティの包囲</div>
-      <div class="title-jp">プルートの戦い ・ 戦術級 <span class="title-ver">0.13</span></div>
+      <div class="title-jp">プルートの戦い ・ 戦術級 <span class="title-ver">0.14</span></div>
     </div>
     <figure class="location-map">
       <img id="map-img-old" src="images/location-map.webp" alt="ニコラース・フィッセル2世の1711年のスタニレシュティの戦いの図の拡大図。プルート川沿いのロシア軍の野営地の内側に戦場の印">
@@ -146,7 +146,7 @@
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。史実の3日間（1711年7月19日〜22日）を24ターンに圧縮しています。ロシア軍はワゴンブルクの環を守り抜かなければならず、ターン10からは取水と渇きがロシア軍を蝕みます。オスマン軍は約300門の砲と圧倒的な兵力で環を破りにかかります。地図は史実の方位どおり北を上にして表示し、画面の右（東）がプルート川です（ロシア軍を選ぶと盤面は180°回転し、自軍が下側に表示されます）。この戦列にスウェーデン軍はいない——大北方戦争戦術級シリーズ唯一の特例作です。</p>
     <p><strong>目的</strong>：ロシア軍は、講和が成立するまで環を守り抜き、軍を残して脱出する。オスマン軍は、講和が成立する前に環を破り、ロシア軍を降伏・壊滅に追い込む。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
     <h3>指揮する軍</h3>
-    <label><img src="images/saxon-infantry.webp" alt="行進する歩兵（同時代の汎用画材）"><input type="radio" name="side" value="sweden"> オスマン軍でプレイ — 三日月形に展開する砲列とイェニチェリの波状攻撃で環を破り、講和が成立する前にロシア軍を降伏・壊滅に追い込め。タタールは河岸を押さえて取水を断て。大宰相バルダジ・メフメト・パシャの戦死は即時敗北</label>
+    <label><img src="images/saxon-infantry.webp" alt="野営陣地に迫るイェニチェリ"><input type="radio" name="side" value="sweden"> オスマン軍でプレイ — 三日月形に展開する砲列とイェニチェリの波状攻撃で環を破り、講和が成立する前にロシア軍を降伏・壊滅に追い込め。タタールは河岸を押さえて取水を断て。大宰相バルダジ・メフメト・パシャの戦死は即時敗北</label>
     <label><img src="images/russian-line.webp" alt="戦列を組むロシア銃兵"><input type="radio" name="side" value="russia" checked> ロシア軍でプレイ — ワゴンブルクの環を守り抜き、取水点を確保して講和成立まで軍を残せ。総崩れすれば兵は川へ敗走する。ピョートル1世の戦死・捕縛は致命的</label>
     <h3>指揮範囲</h3>
     <label><input type="radio" name="cmdrange" value="narrow"> 狭め — 大隊長2／将軍4／総司令官6ヘックス。指揮が届きにくく、指揮官を前線近くに置く運用が重要になる</label>
@@ -181,10 +181,10 @@
   </div>
 </div>
 
-<script src="js/scenario.js?v=20261217-pruth3"></script>
+<script src="js/scenario.js?v=20261217-pruth4"></script>
 <script src="../../shared/js/rng.js?v=20261210-replay1"></script>
-<script src="../../shared/js/sound.js?v=20261217-pruth3"></script>
-<script src="js/game.js?v=20261217-pruth3"></script>
+<script src="../../shared/js/sound.js?v=20261217-pruth4"></script>
+<script src="js/game.js?v=20261217-pruth4"></script>
 <script src="../../shared/js/replay.js?v=20261210-replay1"></script>
 <script src="../../shared/js/engine.js?v=20261210-replay1"></script>
 </body>

@@ -223,7 +223,7 @@ const SCENARIO = {
   id: "pruth-1711-tactical",
   title: "プルート 1711・戦術級",
   subtitle: "1711年7月19日〜22日 — スタニレシュティの包囲",
-  version: "0.13",
+  version: "0.14",
   foeSide: "russia",
   topSide: "russia",
   rows: 30, cols: 30,
@@ -263,7 +263,7 @@ const SCENARIO = {
     cav: { sweden: "images/saxon-cavalry.webp", russia: "images/russian-cavalry.webp" },
   },
   unitArtAlt: {
-    "images/saxon-infantry.webp": "行進する歩兵（同時代の汎用画材）",
+    "images/saxon-infantry.webp": "野営陣地に迫るイェニチェリ",
     "images/russian-line.webp": "戦列を組むロシア銃兵",
     "images/saxon-artillery.webp": "砲撃する砲兵（同時代の汎用画材）",
     "images/russian-artillery.webp": "砲撃するロシア砲兵",
