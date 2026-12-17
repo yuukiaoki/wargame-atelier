@@ -183,7 +183,7 @@ const SCENARIO = {
   id: "lesnaya-1708-tactical",
   title: "レスナヤ 1708・戦術級",
   subtitle: "1708年9月28日 — 補給車列をめぐる森の中の戦い",
-  version: "0.13",
+  version: "0.14",
   foeSide: "russia",
   topSide: "russia",
   rows: 30, cols: 30,
