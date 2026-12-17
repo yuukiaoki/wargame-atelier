@@ -223,7 +223,7 @@ const SCENARIO = {
   id: "pruth-1711-tactical",
   title: "プルート 1711・戦術級",
   subtitle: "1711年7月19日〜22日 — スタニレシュティの包囲",
-  version: "0.11",
+  version: "0.12",
   foeSide: "russia",
   topSide: "russia",
   rows: 30, cols: 30,

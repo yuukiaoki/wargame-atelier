@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>プルート 1711・戦術級 | 大北方戦争ウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/game.css?v=20261213-pruth1">
-<link rel="stylesheet" href="css/style.css?v=20261213-pruth1">
+<link rel="stylesheet" href="css/style.css?v=20261217-pruth2">
 </head>
 <body>
 <div id="app">
   <header>
-    <h1><span class="title-en">PRUTH 1711</span> プルート 1711・戦術級 <span class="version">v0.11</span></h1>
+    <h1><span class="title-en">PRUTH 1711</span> プルート 1711・戦術級 <span class="version">v0.12</span></h1>
     <div class="side-picker" role="radiogroup" aria-label="担当陣営">
       <label><input type="radio" name="side" value="sweden"> オスマン軍</label>
       <label><input type="radio" name="side" value="russia" checked> ロシア軍</label>
@@ -50,6 +50,35 @@
         <div class="start-card">
           <h2>プルート 1711</h2>
           <p class="start-sub">1711年7月19日〜22日 — スタニレシュティの包囲</p>
+          <figure class="location-map">
+            <img id="map-img-old" src="images/location-map.webp" alt="ニコラース・フィッセル2世の1711年のスタニレシュティの戦いの図の拡大図。プルート川沿いのロシア軍の野営地の内側に戦場の印">
+            <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したルーマニア・モルドバ図。プルート川沿いのスタニレシュティに印。主要都市はヤシ、キシナウ、ブカレスト、ガラツィ、チェルナウツィ" hidden>
+            <figcaption id="map-cap-old">戦場の位置 ― ニコラース・フィッセル2世の1711年のスタニレシュティの戦いの図（オランダ）から、プルート川沿いのロシア軍野営地周辺を切り抜いた。印は川の流れに沿って築かれたロシア軍の野営地の内側に置いた。</figcaption>
+            <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したルーマニアとモルドバの図。スタニレシュティはプルート川沿い、ヤシとキシナウの間にあり、川は下流でドナウ川に合流して黒海に注ぐ。</figcaption>
+            <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+          </figure>
+          <script>
+          (function () {
+            var btn = document.getElementById("map-toggle");
+            var imgOld = document.getElementById("map-img-old");
+            var imgLoc = document.getElementById("map-img-locator");
+            var capOld = document.getElementById("map-cap-old");
+            var capLoc = document.getElementById("map-cap-locator");
+            if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+            function showLocator(on) {
+              imgOld.hidden = on;
+              capOld.hidden = on;
+              imgLoc.hidden = !on;
+              capLoc.hidden = !on;
+              btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+              btn.setAttribute("aria-pressed", on ? "true" : "false");
+            }
+            btn.addEventListener("click", function () {
+              showLocator(imgLoc.hidden);
+            });
+            if (window.location.hash === "#locator") showLocator(true);
+          })();
+          </script>
           <p>モルダヴィアへ進攻したピョートル1世のロシア軍は、プルート川の西岸スタニレシュティで、バルダジ・メフメト・パシャ率いるオスマン大軍とクリミア・タタールに包囲された。ロシア軍はワゴンブルクと塹壕の野営陣地でイェニチェリの波状攻撃を退けたが、水と食糧は尽き、川へ水汲みに出る兵はタタールに襲われた。ピョートルは籠城か降伏か講和かの岐路に立たされる。</p>
           <p>ロシア軍は、講和が成立するまで環を守り抜き、軍を残して脱出しなければならない。オスマン軍は、講和が成立する前に環を破り、ロシア軍を降伏・壊滅に追い込まなければならない。ターン10からは渇きがロシア軍を蝕み、講和の直前にはカール12世の工作が交渉を引き延ばすかもしれない。この戦列にスウェーデン軍はいない——大北方戦争戦術級シリーズ唯一の特例作である。</p>
           <p>上のラジオで担当陣営を選び、「対局開始」を押してください（既定はロシア軍）。AI難易度は上のプルダウンで変更できます（差は判断の質のみで、戦力・ダイスは変わりません）。盤面は、選んだ陣営が下になるよう自動で回転表示されます。ルールの要点は右の「遊び方」にあります。</p>
