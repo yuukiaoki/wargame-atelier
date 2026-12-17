@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>PULTUSK 1703 プウトゥスク・戦術級 — ヘックスウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/common.css?v=20261209-pultusk1">
-<link rel="stylesheet" href="css/style.css?v=20261209-pultusk1">
+<link rel="stylesheet" href="css/style.css?v=20261217-pultusk2">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">PULTUSK 1703</span> <span class="h1-jp">プウトゥスク・戦術級</span> <span class="h1-ver">0.12</span></h1>
+  <h1><span class="h1-main">PULTUSK 1703</span> <span class="h1-jp">プウトゥスク・戦術級</span> <span class="h1-ver">0.13</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 16</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -102,8 +102,37 @@
     <div class="title-block">
       <div class="title-main">PULTUSK <span class="title-year">1703</span></div>
       <div class="title-sub">Bitwa pod Pułtuskiem</div>
-      <div class="title-jp">プウトゥスクの戦い ・ 戦術級 <span class="title-ver">0.12</span></div>
+      <div class="title-jp">プウトゥスクの戦い ・ 戦術級 <span class="title-ver">0.13</span></div>
     </div>
+    <figure class="location-map">
+      <img id="map-img-old" src="images/location-map.webp" alt="プウトゥスクの町とナレフ川を描いた1703年の計画図（ヴェルシュ作図）。川の南岸の町に戦場の印、南から近づくスウェーデン軍の縦隊">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したポーランド全図。ワルシャワ北方、ナレフ川沿いのプウトゥスクに印" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― 1703年の戦いを描いた当時の計画図（ヴェルシュ作図、フランス国立図書館所蔵）から、プウトゥスクの町とナレフ川（図の表記では NERAVA）周辺を切り抜いた。印は川の南岸の町プウトゥスク。南から町の前面に迫る縦隊（C・D）がスウェーデン軍。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したポーランド全図。プウトゥスクはワルシャワの北、ナレフ川沿いの町。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+    </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
     <p>1703年5月1日（新暦）の朝、ポーランドのプウトゥスク。カール12世は水路の多い地形を嫌い、歩兵と砲兵を置いて騎兵だけの軍で夜間の湿地を抜け、ザクセン軍の前に姿を現した。シュタイナウはスウェーデン歩兵の随伴を誤認し、町への退却を命じる。先鋒ブフヴァルトの竜騎兵は逃げるザクセン軍の踵に接して橋を渡り、町へなだれ込んだ——。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームで、大北方戦争戦術級ライン初の<strong>純騎兵戦</strong>です。両軍とも歩兵・砲兵はおらず、突撃と追撃の速度が勝敗を決めます。ザクセン軍は最初の2ターン移動力が半減し（初期硬直）、ポーランド＝リトアニア補助騎兵は戦場を離れやすく、連合軍の退路はナレフ川の橋ひとつだけです。地図は画面の上が史実の北方（ナレフ川の対岸）で、スウェーデン軍は下から上へ攻め上がります。</p>
     <p><strong>目的</strong>：スウェーデン軍は稜線のザクセン軍2線を崩し、町へ突入して橋を押さえ、連合軍を潰走させる。連合軍は稜線で迎え撃って出血させるか、秩序を保って橋を渡り切る。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
