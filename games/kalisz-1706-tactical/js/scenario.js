@@ -222,7 +222,7 @@ const SCENARIO = {
   id: "kalisz-1706-tactical",
   title: "カリシュ 1706・戦術級",
   subtitle: "1706年10月29日 — プロスナ川の陣地と、夕闇の中の降伏",
-  version: "0.13",
+  version: "0.14",
   foeSide: "allied",
   topSide: "allied",
   rows: 30, cols: 30,
