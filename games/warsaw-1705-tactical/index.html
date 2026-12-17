@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>WARSAW 1705 ワルシャワ・戦術級 — ヘックスウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/common.css?v=20261210-warsaw1">
-<link rel="stylesheet" href="css/style.css?v=20261210-warsaw1">
+<link rel="stylesheet" href="css/style.css?v=20261217-warsaw2">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">WARSAW 1705</span> <span class="h1-jp">ワルシャワ・戦術級</span> <span class="h1-ver">0.11</span></h1>
+  <h1><span class="h1-main">WARSAW 1705</span> <span class="h1-jp">ワルシャワ・戦術級</span> <span class="h1-ver">0.12</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 24</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -100,8 +100,37 @@
     <div class="title-block">
       <div class="title-main">WARSAW <span class="title-year">1705</span></div>
       <div class="title-sub">Bitwa pod Warszawą</div>
-      <div class="title-jp">ワルシャワの戦い ・ 戦術級 <span class="title-ver">0.11</span></div>
+      <div class="title-jp">ワルシャワの戦い ・ 戦術級 <span class="title-ver">0.12</span></div>
     </div>
+    <figure class="location-map">
+      <img id="map-img-old" src="images/location-map.webp" alt="1705年頃のワルシャワ市街図。ヴィスワ川西岸の城壁都市ワルシャワと、その南西郊外ラコヴィエツの平地に戦場の印">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したポーランド全図。ヴィスワ川中流のワルシャワ（ラコヴィエツ）に印" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― 1705年頃のワルシャワ市街図（フランス語版）から市街全体を切り抜いた。上を流れるのがヴィスワ川（RIVIERE DE LA VISTULE）、中央の城壁都市がワルシャワ（VARSOVIE）。印は市街の南西郊外、ラコヴィエツの平地で、1705年7月の戦いはこの一帯で戦われた。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したポーランド全図。戦場のラコヴィエツはワルシャワ市街の南西郊外、ヴィスワ川の西岸にあたる。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+    </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
     <p>1705年7月21日（スウェーデン暦）の朝8時、ワルシャワ西方ラコヴィエツ村北方の平原。ヴィスワ川を渡ったパイクルの連合軍9,500が、ニエロートのスウェーデン軍2,000に迫る。ボンデの偵察隊186名はほぼ壊滅しながらも警告を届けた。背の高い穀物と西風の塵の中、両軍の騎兵が激突する——。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームで、大北方戦争戦術級ラインの<strong>大規模騎兵戦</strong>です。両軍とも砲兵はなく、歩兵はライ麦畑に潜むスウェーデン軍のカフレ中隊60名だけ。スウェーデン戦列の中央には間隙が開いており、連合軍にはオドラニの再集結と伏兵という二段構えがあります。地図は90度回転表示で、画面の上が史実の西方（ブウォニエ／オドラニ）、下が東方（ワルシャワ）です。スウェーデン軍は下から上へ攻め上がります。</p>
     <p><strong>目的</strong>：スウェーデン軍は数の劣勢を突撃の質で覆し、連合軍の両翼を崩してオドラニの再集結を打ち破る。連合軍は圧倒的な数で包囲するか、間隙を突くか、秩序を保ってブウォニエ街道を退く。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
