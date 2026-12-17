@@ -2,153 +2,190 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>プルート 1711・戦術級 | 大北方戦争ウォーゲーム</title>
-<link rel="stylesheet" href="../../shared/css/game.css?v=20261213-pruth1">
-<link rel="stylesheet" href="css/style.css?v=20261217-pruth2">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>PRUTH 1711 プルート・戦術級 — ヘックスウォーゲーム</title>
+<link rel="stylesheet" href="../../shared/css/common.css?v=20261217-pruth3">
+<link rel="stylesheet" href="css/style.css?v=20261217-pruth3">
 </head>
 <body>
-<div id="app">
-  <header>
-    <h1><span class="title-en">PRUTH 1711</span> プルート 1711・戦術級 <span class="version">v0.12</span></h1>
-    <div class="side-picker" role="radiogroup" aria-label="担当陣営">
-      <label><input type="radio" name="side" value="sweden"> オスマン軍</label>
-      <label><input type="radio" name="side" value="russia" checked> ロシア軍</label>
-    </div>
-    <button id="start-btn">対局開始</button>
-    <label class="music-toggle"><input type="checkbox" id="music-toggle" checked> 音楽</label>
-    <label class="sfx-toggle"><input type="checkbox" id="sfx-toggle" checked> 効果音</label>
-    <button id="replay-open-btn" class="replay-open" type="button">リプレイ</button>
-    <span id="turn-info">ターン -/-</span>
-    <span id="phase-info"></span>
+<header>
+  <h1><span class="h1-main">PRUTH 1711</span> <span class="h1-jp">プルート・戦術級</span> <span class="h1-ver">0.13</span></h1>
+  <div id="status-bar">
+    <span id="turn-info">ターン 1 / 24</span>
+    <span id="phase-info">オスマン軍フェイズ</span>
     <span id="weather-info"></span>
     <span id="morale-info"></span>
     <span id="bridge-info"></span>
-    <span id="compass" title="盤面表示の方位"></span>
-    <div class="ai-levels">
-      <label>AI(オスマン) <select id="ai-level-sweden">
-        <option value="A">A 上級</option>
-        <option value="B" selected>B 標準</option>
-        <option value="C">C 初級</option>
-      </select></label>
-      <label>AI(ロシア) <select id="ai-level-russia">
-        <option value="A">A 上級</option>
-        <option value="B" selected>B 標準</option>
-        <option value="C">C 初級</option>
-      </select></label>
-      <label>指揮範囲 <select id="cmd-range">
-        <option value="tight">厳格（大隊長3・将軍5・総司令官8）</option>
-        <option value="standard" selected>標準（大隊長4・将軍6・総司令官10）</option>
-        <option value="loose">緩和（大隊長6・将軍9・総司令官14）</option>
-      </select></label>
+  </div>
+  <button id="sound-toggle" type="button">🔊 音オン（M）</button>
+  <button id="volume-btn" type="button">🔉 音量：中（V）</button>
+</header>
+
+<main>
+  <div id="map-wrap">
+    <div id="map-row">
+      <div id="map-area">
+<canvas id="map" width="1446" height="1230"></canvas>
+    <div id="zoom-float">
+      <button id="zoom-in" type="button" aria-label="拡大">＋</button>
+      <button id="zoom-out" type="button" aria-label="縮小">－</button>
+      <button id="zoom-fit" type="button" aria-label="全体表示">全体</button>
+      <button id="end-phase" type="button" title="フェイズ終了（Space）" aria-label="フェイズ終了">⏭</button>
+      <div id="end-phase-label" aria-hidden="true">フェイズ終了</div>
     </div>
-  </header>
-  <main>
-    <section id="board-wrap">
-      <canvas id="board" width="1446" height="1230"></canvas>
-      <div id="start-overlay">
-        <div class="start-card">
-          <h2>プルート 1711</h2>
-          <p class="start-sub">1711年7月19日〜22日 — スタニレシュティの包囲</p>
-          <figure class="location-map">
-            <img id="map-img-old" src="images/location-map.webp" alt="ニコラース・フィッセル2世の1711年のスタニレシュティの戦いの図の拡大図。プルート川沿いのロシア軍の野営地の内側に戦場の印">
-            <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したルーマニア・モルドバ図。プルート川沿いのスタニレシュティに印。主要都市はヤシ、キシナウ、ブカレスト、ガラツィ、チェルナウツィ" hidden>
-            <figcaption id="map-cap-old">戦場の位置 ― ニコラース・フィッセル2世の1711年のスタニレシュティの戦いの図（オランダ）から、プルート川沿いのロシア軍野営地周辺を切り抜いた。印は川の流れに沿って築かれたロシア軍の野営地の内側に置いた。</figcaption>
-            <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したルーマニアとモルドバの図。スタニレシュティはプルート川沿い、ヤシとキシナウの間にあり、川は下流でドナウ川に合流して黒海に注ぐ。</figcaption>
-            <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
-          </figure>
-          <script>
-          (function () {
-            var btn = document.getElementById("map-toggle");
-            var imgOld = document.getElementById("map-img-old");
-            var imgLoc = document.getElementById("map-img-locator");
-            var capOld = document.getElementById("map-cap-old");
-            var capLoc = document.getElementById("map-cap-locator");
-            if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
-            function showLocator(on) {
-              imgOld.hidden = on;
-              capOld.hidden = on;
-              imgLoc.hidden = !on;
-              capLoc.hidden = !on;
-              btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
-              btn.setAttribute("aria-pressed", on ? "true" : "false");
-            }
-            btn.addEventListener("click", function () {
-              showLocator(imgLoc.hidden);
-            });
-            if (window.location.hash === "#locator") showLocator(true);
-          })();
-          </script>
-          <p>モルダヴィアへ進攻したピョートル1世のロシア軍は、プルート川の西岸スタニレシュティで、バルダジ・メフメト・パシャ率いるオスマン大軍とクリミア・タタールに包囲された。ロシア軍はワゴンブルクと塹壕の野営陣地でイェニチェリの波状攻撃を退けたが、水と食糧は尽き、川へ水汲みに出る兵はタタールに襲われた。ピョートルは籠城か降伏か講和かの岐路に立たされる。</p>
-          <p>ロシア軍は、講和が成立するまで環を守り抜き、軍を残して脱出しなければならない。オスマン軍は、講和が成立する前に環を破り、ロシア軍を降伏・壊滅に追い込まなければならない。ターン10からは渇きがロシア軍を蝕み、講和の直前にはカール12世の工作が交渉を引き延ばすかもしれない。この戦列にスウェーデン軍はいない——大北方戦争戦術級シリーズ唯一の特例作である。</p>
-          <p>上のラジオで担当陣営を選び、「対局開始」を押してください（既定はロシア軍）。AI難易度は上のプルダウンで変更できます（差は判断の質のみで、戦力・ダイスは変わりません）。盤面は、選んだ陣営が下になるよう自動で回転表示されます。ルールの要点は右の「遊び方」にあります。</p>
-        </div>
+    <div id="compass" aria-hidden="true">
+      <svg id="compass-arrow" viewBox="0 0 40 72" role="img" aria-label="北">
+        <text x="20" y="13" text-anchor="middle" font-size="13" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" fill="#22344a">N</text>
+        <polygon points="20,17 20,42 27.5,42" fill="#22344a" />
+        <rect x="19.3" y="17" width="1.4" height="49" fill="#22344a" />
+        <rect x="11" y="54.5" width="18" height="1.6" fill="#22344a" />
+        <rect x="14.5" y="61" width="11" height="1.6" fill="#22344a" />
+      </svg>
+    </div>
       </div>
-      <div id="end-overlay" class="hidden">
-        <div class="end-card">
-          <h2 id="end-title"></h2>
-          <p id="end-text"></p>
-          <button id="end-close">閉じる</button>
-        </div>
-      </div>
+      <div id="side-area" class="side-empty">
+    <section id="unit-info" class="side-panel hidden-panel">
+      <button id="unit-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>ユニット情報</h2>
+      <img id="unit-art" src="images/russian-line.webp" alt="戦列を組むロシア銃兵">
+      <p id="unit-detail">ユニットをタップすると情報が表示されます。遊び方は操作バーの「ヘルプ」ボタンからいつでも開けます。</p>
     </section>
-    <aside id="panel">
-      <section id="info">
-        <h2>部隊情報</h2>
-        <div id="unit-info">ユニットを選ぶと情報が表示されます。ホイール／ピンチで盤面を拡大縮小、ドラッグでスクロールできます（ユニットの移動はクリック先のヘックス指定）。盤面をダブルクリックすると全体表示に戻ります。</div>
-      </section>
-      <section id="actions">
-        <h2>命令</h2>
-        <div class="btn-row">
-          <button id="form-btn" disabled>隊形変更（縦隊⇔戦列）</button>
-          <button id="rotate-left" disabled>⟲ 左へ回頭</button>
-          <button id="rotate-right" disabled>⟳ 右へ回頭</button>
-        </div>
-        <div class="btn-row">
-          <button id="gapa-btn" disabled>集団突撃（オスマン歩兵）</button>
-          <button id="charge-btn" disabled>突撃（騎兵）</button>
-          <button id="end-phase" disabled>フェイズ終了</button>
-        </div>
-        <p class="hint">ユニットをクリックで選択。移動・白兵戦は行き先のヘックスをクリック。射撃・砲撃・突撃は対象をクリック。オスマン歩兵の集団突撃は、ボタンを押してから隣接する敵大隊の中隊をクリック（敵正面からの突撃は撃退されやすい）。</p>
-      </section>
-      <section id="help">
-        <h2>遊び方</h2>
-        <ul>
-          <li><strong>盤面とユニット</strong>: 1ヘックス＝1中隊（50m）、1ターン＝局面の抽象的な時間単位（史実の3日間を24ターンに圧縮）。駒は大隊長（戦力2）＋中隊3（戦力4）。黄の楔がユニットの正面で、正面は楔の先にある2ヘックス。</li>
-          <li><strong>担当ヘックスと守備AI</strong>: ロシア歩兵は配置された担当ヘックスに就いて陣地を守り、侵入者には反撃する（担当を空けることはない）。ロシア将軍ピョートルは大宰相の軍が3ヘックス以内に迫ると後方へ退避する。</li>
-          <li><strong>野営陣地（ワゴンブルク）</strong>: 茶色の環は防御+2の陣地。オスマン歩兵の攻撃は陣地の守備に鈍る。オスマン軍が環を破って内側へ入れば、ロシア軍の動揺が一気に深まる。</li>
-          <li><strong>集団突撃</strong>: オスマン歩兵は戦列のまま隣接する敵に集団突撃できる（ロシア歩兵の突撃は弱い）。大隊の全中隊がそろっていなければ使えない。</li>
-          <li><strong>取水と渇き</strong>: ターン10以降、ロシア中隊がプルート河岸の取水点（河岸の3ヘックス）のいずれにもいないターン、ロシア軍は水を得られず、渇き3以上で全中隊に隊形の乱れ1が広がる（指揮下の部隊は自軍フェイズ開始時に回復しうる）。渇き6以上では動揺も深まる。取水点に中隊がいれば渇きは1和らぐ。タタール騎兵は河岸に張り付いて取水を妨げ、環の外のロシア中隊を襲う。</li>
-          <li><strong>講和</strong>: ターン13の終わりから、環の内陣のオスマン歩兵が3中隊未満で、ロシア軍が総崩れしていなければ、講和が成立して対局が終わる（ロシア軍は武装したまま撤退する）。ロシア軍の損害（中隊壊滅20以上）が大きければ、カール12世の工作で成立はターン17まで遅れる。</li>
-          <li><strong>総崩れと敗走</strong>: 動揺が限界を超えるとロシア軍は総崩れする。総崩れした軍の兵は取水点からプルートを渡って逃れようとし（1ターン3ユニットまで、砲兵は渡れない）、盤上に残った部隊は対局終了時に捕虜として数えられる。取水点をすべてオスマン中隊に押さえられると敗走は封じられる。</li>
-          <li><strong>勝利条件</strong>: 終了時の勝利点で判定する。ロシア軍は軍の温存（壊滅中隊が少ないほどボーナス）とオスマン軍への損害で、オスマン軍はロシア軍の壊滅・将軍の討死・捕虜と鹵獲砲で点を取る。引き分けが史実の帯（講和成立・ロシア軍は損害を受けつつ脱出）である。ピョートル1世が倒れればオスマン軍に大きな点が入る。</li>
-          <li><strong>指揮範囲</strong>: ユニットは大隊長・将軍・総司令官（ピョートル）の指揮範囲内でのみ十分に戦える。範囲外では乱れが回復せず、射撃・白兵戦も鈍る。設定は「厳格／標準／緩和」から選べる（AIも同じ設定）。</li>
-          <li><strong>リプレイ</strong>: 対局は自動で記録される。終了後（または対局中）にヘッダの「リプレイ」から記録を開くと、再生・シーク・速度変更・ファイルへの保存/読込ができる（共通ルールブックのリプレイ節を参照）。</li>
-        </ul>
-      </section>
-      <section id="legend">
-        <h2>凡例</h2>
-        <ul class="legend-list">
-          <li><span class="sw plain"></span>平地（草原）</li>
-          <li><span class="sw road"></span>街道</li>
-          <li><span class="sw village"></span>村落・野営地</li>
-          <li><span class="sw hill"></span>丘・稜線</li>
-          <li><span class="sw marsh"></span>湿地・河岸の葦原</li>
-          <li><span class="sw works"></span>野営陣地（ワゴンブルク）</li>
-          <li><span class="sw river"></span>プルート川</li>
-        </ul>
-        <p class="legend-note">ユニットの色: 緑＝ロシア軍、紅＝オスマン軍、青緑＝クリミア・タタール。枠の色は所属大隊を表す。ユニット情報パネルの図版は同時代の汎用画材である（オスマン側は専用画材がないため、ロシア側は本シリーズ既存のロシア軍画材を使う）。</p>
-      </section>
-      <section id="log-sec">
-        <h2>記録</h2>
-        <div id="log"></div>
-      </section>
-    </aside>
-  </main>
+    <section id="legend" class="side-panel hidden-panel">
+      <button id="legend-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>地形</h2>
+      <ul>
+        <li><span class="sw plain"></span>平地（草原）</li>
+        <li><span class="sw road"></span>街道</li>
+        <li><span class="sw village"></span>村落・野営地</li>
+        <li><span class="sw hill"></span>丘・稜線</li>
+        <li><span class="sw marsh"></span>湿地・河岸の葦原（中は防御-1）</li>
+        <li><span class="sw works"></span>野営陣地（ワゴンブルク）（防御+2）</li>
+        <li><span class="sw river"></span>プルート川</li>
+      </ul>
+      <p class="note">盤面は史実の方位どおり北を上にして表示します。画面の上が北、下が南（オスマン軍主力の来路）、左が西（ヤシ方面）、右が東（プルート川）です。ロシア軍は中央東寄りの野営陣地に籠もり、オスマン軍は南・西・北の三方から包囲します。ロシア軍を選んだ場合、盤面は180°回転して自軍が下側に表示されます。方位はマップ右上の方位表示で確認できます。</p>
+      <p class="note">ユニットの色: 緑＝ロシア軍、紅＝オスマン軍、青緑＝クリミア・タタール。枠の色は所属大隊を表す。ユニット情報パネルの図版は同時代の汎用画材である（オスマン側は専用画材がないため汎用画材を、ロシア側は本シリーズ既存のロシア軍画材を使う）。</p>
+      <p class="note"><strong>戦術級のルール</strong>：歩兵は大隊（大隊長＋中隊）で戦い、ユニットの黄の楔が正面で、正面は楔の先の2ヘックス（正面ペア）。正面ペアへの移動は通常コスト、側面は旋回コスト増、背面はさらに重くなります。旋回（60°）の移動力消費は兵種と隊形で変わります（騎兵1・縦隊歩兵1・横隊銃兵2・横隊パイク3・砲兵4・指揮官0）。歩兵は横隊／縦隊／方陣を切り替えでき、方陣は全方向が正面で対騎兵に強い代わりに移動できず、砲撃に弱くなります。詳細は RULEBOOK を参照。</p>
+    </section>
+    <section id="log-wrap" class="side-panel hidden-panel">
+      <button id="log-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>戦闘ログ</h2>
+      <div id="log"></div>
+    </section>
+    <section id="help-panel" class="side-panel hidden-panel">
+      <button id="help-close" type="button" class="panel-close" aria-label="閉じる">✕</button>
+      <h2>遊び方</h2>
+      <p>ユニットをタップすると情報が表示されます。<br>1ヘックス＝1中隊（50m）、1ターン＝局面の抽象的な時間単位（史実の3日間を24ターンに圧縮）。駒は大隊長（戦力2）＋中隊3（戦力4）。黄の楔がユニットの正面で、正面は楔の先にある2ヘックスです。Q（左）／E（右）キーか旋回ボタンで向きを変えられます。指揮官を選ぶと指揮範囲が青く表示されます。歩兵は隊形ボタンで横隊／縦隊／方陣を切り替えでき、オスマン歩兵は「Gå på 突撃（G）」、ロシア歩兵は「突撃（G）」を宣言できます。盤面は表示領域に合わせて、全体がちょうど収まる大きさに自動で広がります。マップ左上の拡大・縮小ボタン／マウスホイール／ピンチでズームでき、ドラッグでパンできます。「全体表示」で自動フィットの全体表示に戻ります。</p>
+      <p><strong>担当ヘックスと守備AI</strong>: ロシア歩兵は配置された担当ヘックスに就いて陣地を守り、侵入者には反撃する（担当を空けることはない）。ロシア将軍ピョートルは大宰相の軍が3ヘックス以内に迫ると後方へ退避する。</p>
+      <p><strong>野営陣地（ワゴンブルク）</strong>: 茶色の環は防御+2の陣地。オスマン歩兵の攻撃は陣地の守備に鈍る。オスマン軍が環を破って内側へ入れば、ロシア軍の動揺が一気に深まる。</p>
+      <p><strong>集団突撃</strong>: オスマン歩兵は戦列のまま隣接する敵に集団突撃できる（「Gå på 突撃」ボタンで宣言。ロシア歩兵の突撃は弱い）。大隊の全中隊がそろっていなければ使えない。</p>
+      <p><strong>取水と渇き</strong>: ターン10以降、ロシア中隊がプルート河岸の取水点（河岸の3ヘックス）のいずれにもいないターン、ロシア軍は水を得られず、渇き3以上で全中隊に隊形の乱れ1が広がる（指揮下の部隊は自軍フェイズ開始時に回復しうる）。渇き6以上では動揺も深まる。取水点に中隊がいれば渇きは1和らぐ。タタール騎兵は河岸に張り付いて取水を妨げ、環の外のロシア中隊を襲う。</p>
+      <p><strong>講和</strong>: ターン13の終わりから、環の内陣のオスマン歩兵が3中隊未満で、ロシア軍が総崩れしていなければ、講和が成立して対局が終わる（ロシア軍は武装したまま撤退する）。ロシア軍の損害（中隊壊滅20以上）が大きければ、カール12世の工作で成立はターン17まで遅れる。</p>
+      <p><strong>総崩れと敗走</strong>: 動揺が限界を超えるとロシア軍は総崩れする。総崩れした軍の兵は取水点からプルートを渡って逃れようとし（1ターン3ユニットまで、砲兵は渡れない）、盤上に残った部隊は対局終了時に捕虜として数えられる。取水点をすべてオスマン中隊に押さえられると敗走は封じられる。</p>
+      <p><strong>勝利条件</strong>: 終了時の勝利点で判定する。ロシア軍は軍の温存（壊滅中隊が少ないほどボーナス）とオスマン軍への損害で、オスマン軍はロシア軍の壊滅・将軍の討死・捕虜と鹵獲砲で点を取る。引き分けが史実の帯（講和成立・ロシア軍は損害を受けつつ脱出）である。ピョートル1世が倒れればオスマン軍に大きな点が入る。</p>
+      <p><strong>指揮範囲</strong>: ユニットは大隊長・将軍・総司令官（ピョートル／大宰相）の指揮範囲内にあるとボーナスを受ける。設定は開始画面の「狭め／標準／広め」から選べる（AIも同じ設定）。範囲外でもペナルティはない。</p>
+      <p><strong>リプレイ</strong>: 対局は自動で記録される。終了後（または対局中）に画面の「リプレイ」から記録を開くと、再生・シーク・速度変更・ファイルへの保存/読込ができる（共通ルールブックのリプレイ節を参照）。</p>
+    </section>
+      </div>
+    </div>
+    <section id="controls">
+      <button id="rot-left" type="button" title="左旋回（Q）" aria-label="左旋回">↺ 左</button>
+      <button id="rot-right" type="button" title="右旋回（E）" aria-label="右旋回">右 ↻</button>
+      <button id="form-line" type="button">横隊に（1）</button>
+      <button id="form-column" type="button">縦隊に（2）</button>
+      <button id="form-square" type="button">方陣に（3）</button>
+      <button id="bn-form-line" type="button" style="display:none">大隊を横隊に</button>
+      <button id="bn-form-column" type="button" style="display:none">大隊を縦隊に</button>
+      <button id="bn-form-square" type="button" style="display:none">大隊を方陣に</button>
+      <button id="gapa-toggle" type="button">Gå på 突撃（G）</button>
+      <button id="charge-toggle" type="button" style="display:none">突撃（G）</button>
+      <button id="toggle-legend" type="button">地形</button>
+      <button id="toggle-log" type="button">ログ</button>
+      <button id="toggle-help" type="button">ヘルプ</button>
+      <button id="restart" type="button">最初から</button>
+    </section>
+  </div>
+</main>
+
+<div id="start-overlay">
+  <div class="card">
+    <div class="title-block">
+      <div class="title-main">PRUTH <span class="title-year">1711</span></div>
+      <div class="title-sub">スタニレシュティの包囲</div>
+      <div class="title-jp">プルートの戦い ・ 戦術級 <span class="title-ver">0.13</span></div>
+    </div>
+    <figure class="location-map">
+      <img id="map-img-old" src="images/location-map.webp" alt="ニコラース・フィッセル2世の1711年のスタニレシュティの戦いの図の拡大図。プルート川沿いのロシア軍の野営地の内側に戦場の印">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したルーマニア・モルドバ図。プルート川沿いのスタニレシュティに印。主要都市はヤシ、キシナウ、ブカレスト、ガラツィ、チェルナウツィ" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― ニコラース・フィッセル2世の1711年のスタニレシュティの戦いの図（オランダ）から、プルート川沿いのロシア軍野営地周辺を切り抜いた。印は川の流れに沿って築かれたロシア軍の野営地の内側に置いた。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したルーマニアとモルドバの図。スタニレシュティはプルート川沿い、ヤシとキシナウの間にあり、川は下流でドナウ川に合流して黒海に注ぐ。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+    </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
+    <p>モルダヴィアへ進攻したピョートル1世のロシア軍は、プルート川の西岸スタニレシュティで、バルダジ・メフメト・パシャ率いるオスマン大軍とクリミア・タタールに包囲された。ロシア軍はワゴンブルクと塹壕の野営陣地でイェニチェリの波状攻撃を退けたが、水と食糧は尽き、川へ水汲みに出る兵はタタールに襲われた。ピョートルは籠城か降伏か講和かの岐路に立たされる。</p>
+    <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。史実の3日間（1711年7月19日〜22日）を24ターンに圧縮しています。ロシア軍はワゴンブルクの環を守り抜かなければならず、ターン10からは取水と渇きがロシア軍を蝕みます。オスマン軍は約300門の砲と圧倒的な兵力で環を破りにかかります。地図は史実の方位どおり北を上にして表示し、画面の右（東）がプルート川です（ロシア軍を選ぶと盤面は180°回転し、自軍が下側に表示されます）。この戦列にスウェーデン軍はいない——大北方戦争戦術級シリーズ唯一の特例作です。</p>
+    <p><strong>目的</strong>：ロシア軍は、講和が成立するまで環を守り抜き、軍を残して脱出する。オスマン軍は、講和が成立する前に環を破り、ロシア軍を降伏・壊滅に追い込む。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
+    <h3>指揮する軍</h3>
+    <label><img src="images/saxon-infantry.webp" alt="行進する歩兵（同時代の汎用画材）"><input type="radio" name="side" value="sweden"> オスマン軍でプレイ — 三日月形に展開する砲列とイェニチェリの波状攻撃で環を破り、講和が成立する前にロシア軍を降伏・壊滅に追い込め。タタールは河岸を押さえて取水を断て。大宰相バルダジ・メフメト・パシャの戦死は即時敗北</label>
+    <label><img src="images/russian-line.webp" alt="戦列を組むロシア銃兵"><input type="radio" name="side" value="russia" checked> ロシア軍でプレイ — ワゴンブルクの環を守り抜き、取水点を確保して講和成立まで軍を残せ。総崩れすれば兵は川へ敗走する。ピョートル1世の戦死・捕縛は致命的</label>
+    <h3>指揮範囲</h3>
+    <label><input type="radio" name="cmdrange" value="narrow"> 狭め — 大隊長2／将軍4／総司令官6ヘックス。指揮が届きにくく、指揮官を前線近くに置く運用が重要になる</label>
+    <label><input type="radio" name="cmdrange" value="standard" checked> 標準 — 大隊長3／将軍6／総司令官8ヘックス</label>
+    <label><input type="radio" name="cmdrange" value="wide"> 広め — 大隊長4／将軍8／総司令官12ヘックス。指揮が届きやすく、乱れの回復が進みやすい</label>
+    <p class="note">指揮範囲は「範囲内のボーナス」が届く範囲です。範囲外でもペナルティはありません（各中隊には中隊長がいる前提）。指揮官ユニットを選ぶと、その指揮範囲が盤面に青く表示されます。</p>
+    <h3>AIの難易度</h3>
+    <label><input type="radio" name="difficulty" value="A"> A（つよい）— 展開の読み・結束に加え、火力集中、損害部隊の温存、予備の温存まで使う、歯ごたえのあるAI</label>
+    <label><input type="radio" name="difficulty" value="B" checked> B（ふつう）— 展開のタイミングを射程と脅威で判断し、攻撃を一点に集めて当たるAI</label>
+    <label><input type="radio" name="difficulty" value="C"> C（やさしい）— 最も近い敵まで一定距離で機械的に展開する、入門向けのAI</label>
+    <p class="note">難易度の差は「判断の質」だけです。戦力・ダイスなどの数値は一切変わりません。選択は保存され、次回も引き継がれます。</p>
+    <h3>音</h3>
+    <label><input type="checkbox" id="sound-check" checked> 効果音を出す（開始後も画面上の「🔊 音オン／🔇 音オフ」ボタンで切り替えできます）</label>
+    <p>音量（効果音・号令の両方に効きます。開始後は画面上の「🔉 音量」ボタンでも切り替えでき、設定は保存されます）：
+      <label><input type="radio" name="volume" value="0"> 小</label>
+      <label><input type="radio" name="volume" value="1" checked> 中</label>
+      <label><input type="radio" name="volume" value="2"> 大</label>
+    </p>
+    <h3>キーボードショートカット</h3>
+    <p class="note">Q／E：旋回　F：隊形切替　1／2／3：横隊／縦隊／方陣　G：突撃宣言　Space：フェイズ終了　N／Tab：次の未行動ユニット（Shiftで逆順）　Esc：選択解除　＋／－：拡大／縮小　0：全体表示　矢印キー：マップ移動　M：音オン／オフ　V：音量切替</p>
+    <button id="start-game" type="button">ゲーム開始</button>
+    <p class="note">典拠と論点は README の設計ノートに記載。ユニット編成・戦力値はゲーム上の抽象化です。</p>
+    <p class="note"><a href="https://github.com/yuukiaoki/wargame-atelier/blob/main/games/pruth-1711-tactical/README.md" target="_blank" rel="noopener">README（典拠・設計ノート）</a></p>
+  </div>
 </div>
-<script src="../../shared/js/engine.js?v=20261213-pruth1"></script>
-<script src="js/scenario.js?v=20261213-pruth1"></script>
-<script src="js/game.js?v=20261213-pruth1"></script>
-<script src="../../shared/js/replay.js?v=20261213-pruth1"></script>
+
+<div id="end-overlay" class="hidden">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <p id="end-text"></p>
+    <button id="again" type="button">もう一度</button>
+  </div>
+</div>
+
+<script src="js/scenario.js?v=20261217-pruth3"></script>
+<script src="../../shared/js/rng.js?v=20261210-replay1"></script>
+<script src="../../shared/js/sound.js?v=20261217-pruth3"></script>
+<script src="js/game.js?v=20261217-pruth3"></script>
+<script src="../../shared/js/replay.js?v=20261210-replay1"></script>
+<script src="../../shared/js/engine.js?v=20261210-replay1"></script>
 </body>
 </html>
