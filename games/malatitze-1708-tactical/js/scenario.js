@@ -161,7 +161,7 @@ const SCENARIO = {
   id: "malatitze-1708-tactical",
   title: "マラティツェ 1708・戦術級",
   subtitle: "1708年8月31日 — 朝霧の奇襲、湿地を渡ったゴリツィンの攻撃",
-  version: "0.12",
+  version: "0.13",
   foeSide: "russia",
   topSide: "russia",
   rows: 30, cols: 30,
