@@ -182,7 +182,7 @@ const SCENARIO = {
   id: "jakobstadt-1704-tactical",
   title: "ヤーコプシュタット 1704・戦術級",
   subtitle: "1704年7月26日 — ダウガヴァ川の野営地をめぐる戦い",
-  version: "0.14",
+  version: "0.15",
   foeSide: "allied",
   topSide: "allied",
   rows: 30, cols: 30,
