@@ -1,6 +1,6 @@
 /* ナプエ 1714・戦術級 — 作品固有のスタイル（凡例の地形スウォッチのみ） */
 
-/* 開始画面の場所の地図（0.14） */
+/* 開始画面の場所の地図（0.14、0.16 で実地図への切替ボタンを追加） */
 .location-map { margin: 2px 0 10px; }
 .location-map img {
   display: block;
@@ -15,6 +15,21 @@
   color: #5a5142;
   margin-top: 6px;
 }
+.location-map [hidden] { display: none !important; }
+.location-map .map-toggle {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 7px 16px;
+  font: inherit;
+  font-size: 13.5px;
+  color: #3d3423;
+  background: linear-gradient(#f3ead2, #e7dab9);
+  border: 1px solid #8a7a5c;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.location-map .map-toggle:hover { background: linear-gradient(#f8f0da, #ecdfc2); }
+.location-map .map-toggle:active { transform: translateY(1px); }
 .sw.plain { background: #dde3e8; }
 .sw.road { background: #e6dfc8; }
 .sw.village { background: #c9b18a; }

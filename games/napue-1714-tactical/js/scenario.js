@@ -22,7 +22,7 @@ const SCENARIO = {
   id: "napue-1714",
   title: "ナプエ 1714",
   subtitle: "ストルキュロの戦い ― フィンランド防衛戦の決着",
-  version: "0.15",
+  version: "0.16",
   engine: "1.0",
   foeSide: "finland",
   sideLabels: { sweden: "ロシア軍", foe: "スウェーデン軍" },

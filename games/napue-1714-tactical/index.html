@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>NAPUE 1714 ナプエ・戦術級 — ヘックスウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/common.css?v=20261214-pres1">
-<link rel="stylesheet" href="css/style.css?v=20261214-napue2">
+<link rel="stylesheet" href="css/style.css?v=20261217-napue3">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">NAPUE 1714</span> <span class="h1-jp">ナプエ・戦術級</span> <span class="h1-ver">0.15</span></h1>
+  <h1><span class="h1-main">NAPUE 1714</span> <span class="h1-jp">ナプエ・戦術級</span> <span class="h1-ver">0.16</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 20</span>
     <span id="phase-info">ロシア軍フェイズ</span>
@@ -100,12 +100,37 @@
     <div class="title-block">
       <div class="title-main">NAPUE <span class="title-year">1714</span></div>
       <div class="title-sub">Slaget vid Storkyro</div>
-      <div class="title-jp">ナプエの戦い ・ 戦術級 <span class="title-ver">0.15</span></div>
+      <div class="title-jp">ナプエの戦い ・ 戦術級 <span class="title-ver">0.16</span></div>
     </div>
     <figure class="location-map">
-      <img src="images/location-map.webp" alt="サンソン『東ボスニア図』（1667年）のキュロ周辺拡大図。海岸のヴァーサ（Wassa）からキュロン川を遡った内陸にナプエ（ストールキュロ、地図の表記では Kyro）の印">
-      <figcaption>戦場の位置 ― ニコラ・サンソン『東ボスニア図（Cajanie ou Bothnie Orientale）』（1667年、パリ）から、海岸の町ヴァーサ（Wassa）とその内陸のキュロ（Kyro）周辺を拡大して切り抜いた。印がナプエ（ストールキュロ）で、キュロン川が内陸から海岸へ流れる。北の町はヴェーロ（Vero）。</figcaption>
+      <img id="map-img-old" src="images/location-map.webp" alt="サンソン『東ボスニア図』（1667年）のキュロ周辺拡大図。海岸のヴァーサ（Wassa）からキュロン川を遡った内陸にナプエ（ストールキュロ、地図の表記では Kyro）の印">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したフィンランド全図。ボスニア湾東岸のヴァーサからキュロン川を内陸へ入った位置にナプエ（ストールキュロ）の印。主要都市はヘルシンキ、トゥルク、タンペレ、ヴァーサ、オウル" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― ニコラ・サンソン『東ボスニア図（Cajanie ou Bothnie Orientale）』（1667年、パリ）から、海岸の町ヴァーサ（Wassa）とその内陸のキュロ（Kyro）周辺を拡大して切り抜いた。印がナプエ（ストールキュロ）で、キュロン川が内陸から海岸へ流れる。北の町はヴェーロ（Vero）。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したフィンランド全図。フィンランドは当時スウェーデン王国の一部で、戦場のナプエ（ストールキュロ）は西海岸のヴァーサからキュロン川を内陸へ遡った所にある。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
     </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
     <p>1714年2月19日、オストロボスニアのナプエ村。フィンランドを転戦してきたアルムフェルトの軍——約5,100——は、凍結したキュロン川の北岸に最後の陣を敷いた。南からはゴリツィンのロシア軍——9,000を超える兵力——が深雪を踏んで迫り、その一部は西方の森を大きく迂回しつつあった。フィンランドの命運を決める一日が始まる。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊の中隊級ゲームです。ロシア軍は数に任せて川を渡り、迂回部隊でフィンランド軍の背後を衝いて包囲しなければなりません。スウェーデン＝フィンランド軍は北岸の陣地で迎え撃ち、形勢が悪くなれば歩兵を北の街道へ脱出させ、軍の残存を図ります。深雪が全ての進軍を遅らせ、街道だけが速い道です。</p>
     <p><strong>目的</strong>：ロシア軍はフィンランド軍を殲滅する。スウェーデン軍は陣地を保つか、軍を残して北へ退く。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
