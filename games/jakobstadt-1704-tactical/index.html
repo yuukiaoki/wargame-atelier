@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>JAKOBSTADT 1704 ヤーコプシュタット・戦術級 — ヘックスウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/common.css?v=20261210-jakobstadt1">
-<link rel="stylesheet" href="css/style.css?v=20261210-jakobstadt1">
+<link rel="stylesheet" href="css/style.css?v=20261217-jakobstadt2">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">JAKOBSTADT 1704</span> <span class="h1-jp">ヤーコプシュタット・戦術級</span> <span class="h1-ver">0.12</span></h1>
+  <h1><span class="h1-main">JAKOBSTADT 1704</span> <span class="h1-jp">ヤーコプシュタット・戦術級</span> <span class="h1-ver">0.13</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 20</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -102,8 +102,37 @@
     <div class="title-block">
       <div class="title-main">JAKOBSTADT <span class="title-year">1704</span></div>
       <div class="title-sub">Slaget vid Jakobstadt</div>
-      <div class="title-jp">ヤーコプシュタットの戦い ・ 戦術級 <span class="title-ver">0.12</span></div>
+      <div class="title-jp">ヤーコプシュタットの戦い ・ 戦術級 <span class="title-ver">0.13</span></div>
     </div>
+    <figure class="location-map">
+      <img id="map-img-old" src="images/location-map.webp" alt="ホーマン後継者社『クールラント州図』（1808年）から、ダウガヴァ川沿いのヤーコプシュタット周辺を切り抜いた図。川の南岸のヤーコプシュタットに印、対岸にクロイツブルク">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したラトビア全図。ダウガヴァ川中流の南岸にヤーコプシュタットの印。主要都市はリガ、イェルガヴァ、ダウガフピルス" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― ホーマン後継者社『ロシア領クールラント州図』（1808年、ニュルンベルク）第2図から、ダウガヴァ川（デュナ川）沿いのヤーコプシュタット（原図の表記 Iacobstadt）周辺を切り抜いた。印は川の南岸のヤーコプシュタットで、対岸にクロイツブルク、上流にコクネセがある。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したラトビア全図。ヤーコプシュタット（現イェーカブピルス）はラトビア南東部、ダウガヴァ川中流の南岸にある。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+    </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
     <p>1704年7月26日（スウェーデン暦）の午後、クールラントのヤーコプシュタット。レーヴェンハウプトのスウェーデン軍わずか3,080は、サピエハのリトアニア軍とともに、ダウガヴァ川のほとりに野営するヴィシニョヴィエツキとコルサクの連合軍――その数、3倍以上――に攻撃をかけた。サピエハの子は独断で突っ込み、同盟軍はパニックで逃げ去る。それでもスウェーデン軍は再編成して二度目の攻撃を整然と行い、全大隊の一斉斉射でロシア軍の戦列を打ち砕いた。残ったロシア兵は野営地の車陣に立てこもり、最後まで落ちなかった——。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。スウェーデン側の同盟軍サピエハ軍は戦意が脆く、損害を受ければ戦場を離れかねません。連合軍の退路はダウガヴァ川の橋ひとつ、最後の砦は野営地の車陣です。夕方からは西日が連合軍の目を射します。地図は画面の上が史実の北方（ダウガヴァ川の対岸）で、スウェーデン軍は下から上へ攻め上がります。</p>
     <p><strong>目的</strong>：スウェーデン軍は連合軍の戦列を破り、町と野営地を奪って橋を押さえる。連合軍は野営地と車陣を背に迎え撃ち、損害を抑えて橋を渡り切るか、車陣を守り切って敗北を限定する。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
