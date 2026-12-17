@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>KALISZ 1706 カリシュ・戦術級 — ヘックスウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/common.css?v=20261210-kalisz1">
-<link rel="stylesheet" href="css/style.css?v=20261210-kalisz1">
+<link rel="stylesheet" href="css/style.css?v=20261217-kalisz2">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">KALISZ 1706</span> <span class="h1-jp">カリシュ・戦術級</span> <span class="h1-ver">0.11</span></h1>
+  <h1><span class="h1-main">KALISZ 1706</span> <span class="h1-jp">カリシュ・戦術級</span> <span class="h1-ver">0.12</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 16</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -102,8 +102,37 @@
     <div class="title-block">
       <div class="title-main">KALISZ <span class="title-year">1706</span></div>
       <div class="title-sub">Bitwa pod Kaliszem</div>
-      <div class="title-jp">カリシュの戦い ・ 戦術級 <span class="title-ver">0.11</span></div>
+      <div class="title-jp">カリシュの戦い ・ 戦術級 <span class="title-ver">0.12</span></div>
     </div>
+    <figure class="location-map">
+      <img id="map-img-old" src="images/location-map.webp" alt="ブトゥルリン『18世紀ロシア戦役史』（1823年）所収のカリシュの戦いの計画図。プロスナ川とカリシュの町、その西方ドブジェツ村付近のスウェーデン軍の陣地に戦場の印">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したポーランド全図。ポズナン南東のカリシュに印。主要都市はワルシャワ、ポズナン、クラクフ、グダニスク" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― ドミトリー・ブトゥルリン『18世紀におけるロシア人の戦役の軍事史』（1823年）所収の戦闘計画図から、戦場全体を切り抜いた。右端の町がカリシュ（KALISZ）、中央を流れるのがプロスナ川。印は町の西方、ドブジェツ村（Dobrzec）付近のスウェーデン軍の陣地で、1706年10月の戦いはこの一帯で戦われた。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したポーランド全図。カリシュはポーランド西部の町で、プロスナ川沿い、ポズナンの南東にあたる。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+    </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
     <p>1706年10月29日の午後、大ポーランドのカリシュ近郊。プロスナ川の南岸に陣を敷くマルデフェルトのスウェーデン軍団4,360と、その両翼を固めるはずのポーランド同盟軍。対するはアウグスト2世とメンシコフの連合軍32,000超。アウグストは既に和約を批准し、「戦うな」という警告はマルデフェルトに届かなかった——。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームで、大北方戦争戦術級ライン初の<strong>スウェーデン敗北シナリオ</strong>です。スウェーデン軍団の中核は小さく、その半分は元捕虜の外国人部隊と、第一撃で崩れる同盟軍です。連合軍にも秘密条約を抱えたザクセン軍という弱みがあります。地図は画面の上が史実の北方で、連合軍は北から、スウェーデン軍は川の南岸の陣地で迎え撃ちます。</p>
     <p><strong>目的</strong>：スウェーデン軍は川と湿地の陣地を守り、脆い両翼と外国人部隊を支えて夕闇まで持ちこたえる。連合軍は数で川を渡り、両翼を崩し、スウェーデン騎兵を歩兵から引き離して予備竜騎兵で包囲する。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
