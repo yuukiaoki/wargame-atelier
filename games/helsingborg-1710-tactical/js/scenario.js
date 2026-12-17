@@ -197,7 +197,7 @@ const SCENARIO = {
   id: "helsingborg-1710-tactical",
   title: "ヘルシンボリ 1710・戦術級",
   subtitle: "1710年2月28日 — 濃霧の晴れ間、スコーネをめぐる決戦",
-  version: "0.11",
+  version: "0.12",
   foeSide: "denmark",
   topSide: "denmark",
   rows: 30, cols: 30,

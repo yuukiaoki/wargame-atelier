@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>HELSINGBORG 1710 ヘルシンボリ・戦術級 — ヘックスウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/common.css?v=20261213-helsingborg1">
-<link rel="stylesheet" href="css/style.css?v=20261213-helsingborg1">
+<link rel="stylesheet" href="css/style.css?v=20261217-helsingborg2">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">HELSINGBORG 1710</span> <span class="h1-jp">ヘルシンボリ・戦術級</span> <span class="h1-ver">0.11</span></h1>
+  <h1><span class="h1-main">HELSINGBORG 1710</span> <span class="h1-jp">ヘルシンボリ・戦術級</span> <span class="h1-ver">0.12</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 24</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -101,8 +101,37 @@
     <div class="title-block">
       <div class="title-main">HELSINGBORG <span class="title-year">1710</span></div>
       <div class="title-sub">Slaget vid Helsingborg</div>
-      <div class="title-jp">ヘルシンボリの戦い ・ 戦術級 <span class="title-ver">0.11</span></div>
+      <div class="title-jp">ヘルシンボリの戦い ・ 戦術級 <span class="title-ver">0.12</span></div>
     </div>
+    <figure class="location-map">
+      <img id="map-img-old" src="images/location-map.webp" alt="『1710年2月28日ヘルシンボリの戦いの図』（1710年）の拡大図。ヘルシンボリ北方で向き合う両軍の戦列の間の開けた地に戦場の印">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したスウェーデン南部・デンマーク図。エーレスンド海峡に面したヘルシンボリに印。対岸はヘルシンゲルとコペンハーゲン、近傍にマルメ、ルンド、ユースタッド、ヨーテボリ" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― 『1710年2月28日ヘルシンボリの戦いの図（Plan af slaget ved Helsingborg den 28 Febr. 1710）』（1710年）から、両軍の戦列が向き合う市北方の平地を切り抜いた。印は両軍の戦列の間の開けた地で、図の上部にはヘルシンボリの市街とエーレスンド海峡が見える。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したスウェーデン南部とデンマークの図。ヘルシンボリはエーレスンド海峡の最も狭い所にあり、対岸のヘルシンゲルとは数キロしか離れていない。実地図の日付はグレゴリオ暦で、本作本文のスウェーデン暦（2月28日）と同一日を指す。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+    </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
     <p>1710年2月28日（スウェーデン暦）の朝、スコーネのヘルシンボリ北方。前年11月に上陸してスコーネの大半を占領したデンマーク軍——歩兵10,000・騎兵4,000——は市の北方に集中していた。マグヌス・ステンボックが急ぎ編成した再建軍は西へ迂回し、海側からデンマーク軍の退路を断とうとした。濃霧が晴れたとき、双方は相手の実際の位置に驚いた——。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。スウェーデン軍は34門の砲と騎兵の優位でデンマーク軍を駆逐しなければなりませんが、自軍の損害を抑える制約があります。デンマーク軍は戦列と丘の砲兵で迎え撃ち、形勢が悪くなれば主力を市街へ退かせてゼーラントへ脱出させなければなりません。地図は史実の方位どおり北を上にして表示し、画面の上が北（ヘルシンボリ）です。</p>
     <p><strong>目的</strong>：スウェーデン軍はデンマーク軍をスコーネから駆逐する。デンマーク軍はスコーネの足場を保つか、主力を無事にゼーラントへ返す。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
