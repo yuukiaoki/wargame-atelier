@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>LESNAYA 1708 レスナヤ・戦術級 — ヘックスウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/common.css?v=20261213-lesnaya1">
-<link rel="stylesheet" href="css/style.css?v=20261213-lesnaya1">
+<link rel="stylesheet" href="css/style.css?v=20261217-lesnaya2">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">LESNAYA 1708</span> <span class="h1-jp">レスナヤ・戦術級</span> <span class="h1-ver">0.12</span></h1>
+  <h1><span class="h1-main">LESNAYA 1708</span> <span class="h1-jp">レスナヤ・戦術級</span> <span class="h1-ver">0.13</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 28</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -102,8 +102,37 @@
     <div class="title-block">
       <div class="title-main">LESNAYA <span class="title-year">1708</span></div>
       <div class="title-sub">Битва при Лесной</div>
-      <div class="title-jp">レスナヤの戦い ・ 戦術級 <span class="title-ver">0.12</span></div>
+      <div class="title-jp">レスナヤの戦い ・ 戦術級 <span class="title-ver">0.13</span></div>
     </div>
+    <figure class="location-map">
+      <img id="map-img-old" src="images/location-map.webp" alt="レスナヤの戦いを描いた1883年のロシアの戦闘計画図。森の中の開地に両軍の戦列と、レスナヤ村付近のスウェーデン軍の陣地に戦場の印">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したベラルーシ全図。南東部のレスナヤに印。主要都市はミンスク、モギリョフ、ゴメリ、スラウハラド" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― 1883年のロシアの刊行物所収の戦闘計画図（『レスナヤ村における戦いの計画図、1708年9月28日』）の全体。森に囲まれた開地に両軍の戦列（黒がロシア軍、斜線がスウェーデン軍）が描かれ、印はレスナヤ村のほとりのスウェーデン軍の陣地。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したベラルーシ全図。レスナヤはベラルーシ南東部の村で、ソジ川沿いのスラウハラド（当時のプロポイスク）の北西にあたる。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+    </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
     <p>1708年9月28日（スウェーデン暦）の13時、現ベラルーシのレスナヤ村付近。カール12世本軍への合流を目指すレーヴェンハウプトの軍団——約12,500——は、約1,000両の補給車列を護衛して南下していた。ピョートル大帝自ら率いる飛行軍団（コルヴォラン）が追いつき、主戦闘は村北の森の中で始まった——。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。スウェーデン軍は森と土塁で飛行軍団を押し止めて車列を守り、夕暮れには軍団を川の向こうへ抜けさせなければなりません。ロシア軍は森の射撃戦で軍団をすり減らし、車列を焼くことが目的です。地図は史実の方位どおり北を上にして表示し、画面の上が北（ロシア軍の後方と来援方向）です。</p>
     <p><strong>目的</strong>：ロシア軍は輜重車列を焼き、軍団に打撃を与えて本軍への補給を絶つ。スウェーデン軍は車列を守り、軍団主力をプロポイスクから本軍へ届ける。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
