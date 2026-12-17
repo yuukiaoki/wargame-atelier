@@ -192,7 +192,7 @@ const LABELS = [
 
 const SCENARIO = {
   id: "gadebusch-1712-tactical",
-  version: "0.11",
+  version: "0.12",
   title: "ガーデブッシュ 1712",
   subtitle: "GADEBUSCH 1712 — GREAT NORTHERN WAR TACTICAL SERIES No.16",
   lsPrefix: "gadebuschTactical",
