@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>MALATITZE 1708 マラティツェ・戦術級 — ヘックスウォーゲーム</title>
 <link rel="stylesheet" href="../../shared/css/common.css?v=20261212-malatitze1">
-<link rel="stylesheet" href="css/style.css?v=20261212-malatitze1">
+<link rel="stylesheet" href="css/style.css?v=20261217-malatitze2">
 </head>
 <body>
 <header>
-  <h1><span class="h1-main">MALATITZE 1708</span> <span class="h1-jp">マラティツェ・戦術級</span> <span class="h1-ver">0.11</span></h1>
+  <h1><span class="h1-main">MALATITZE 1708</span> <span class="h1-jp">マラティツェ・戦術級</span> <span class="h1-ver">0.12</span></h1>
   <div id="status-bar">
     <span id="turn-info">ターン 1 / 16</span>
     <span id="phase-info">スウェーデン軍フェイズ</span>
@@ -101,8 +101,37 @@
     <div class="title-block">
       <div class="title-main">MALATITZE <span class="title-year">1708</span></div>
       <div class="title-sub">Битва при Малатице</div>
-      <div class="title-jp">マラティツェの戦い ・ 戦術級 <span class="title-ver">0.11</span></div>
+      <div class="title-jp">マラティツェの戦い ・ 戦術級 <span class="title-ver">0.12</span></div>
     </div>
+    <figure class="location-map">
+      <img id="map-img-old" src="images/location-map.webp" alt="スィーチン『軍事百科事典』（1912年）所収のドブロエ付近の戦域図。モギリョフ東方のモリャティチ（マラティツェ）の村に戦場の印">
+      <img id="map-img-locator" src="images/locator-map.webp" alt="様式化したベラルーシ全図。東端のモリャティチ（マラティツェ）に印。主要都市はミンスク、モギリョフ、ムスチスラヴリ、ゴメリ" hidden>
+      <figcaption id="map-cap-old">戦場の位置 ― スィーチン編『軍事百科事典』第9巻（1912年、サンクトペテルブルク）の「ドブロエ」の項の付図第1の全体。左端を流れるのがドニエプル川、中央右の町がムスチスラヴリ、その南のモリャティチ（Молятичи）が戦場の村で、印はその位置。南にはプロポイスク（現スラウハラド）とソジ川が描かれる。</figcaption>
+      <figcaption id="map-cap-locator" hidden>戦場の位置（実地図） ― 現代の地図をもとに様式化したベラルーシ全図。マラティツェ（モリャティチ）はベラルーシ東端の村で、ムスチスラヴリの南、ロシア国境の近くにあたる。</figcaption>
+      <button type="button" id="map-toggle" class="map-toggle" aria-pressed="false">実際の位置を確認する</button>
+    </figure>
+    <script>
+    (function () {
+      var btn = document.getElementById("map-toggle");
+      var imgOld = document.getElementById("map-img-old");
+      var imgLoc = document.getElementById("map-img-locator");
+      var capOld = document.getElementById("map-cap-old");
+      var capLoc = document.getElementById("map-cap-locator");
+      if (!btn || !imgOld || !imgLoc || !capOld || !capLoc) return;
+      function showLocator(on) {
+        imgOld.hidden = on;
+        capOld.hidden = on;
+        imgLoc.hidden = !on;
+        capLoc.hidden = !on;
+        btn.textContent = on ? "古地図に戻る" : "実際の位置を確認する";
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      btn.addEventListener("click", function () {
+        showLocator(imgLoc.hidden);
+      });
+      if (window.location.hash === "#locator") showLocator(true);
+    })();
+    </script>
     <p>1708年8月31日（スウェーデン暦）の午前7時、現ベラルーシのマラティツェ付近。ピョートル大帝の本軍はドブロエに宿営し、前面を二つのナトパ川に挟まれた大湿地帯に守られていた。その南縁に宿営するスウェーデン軍の前衛、カール・グスタフ・ロース少将の約4,000〜5,000は本軍から孤立していた。夜の間に湿地を渡ったゴリツィン公の攻撃隊——歩兵9,000と騎兵4,000——が、朝霧の中でスウェーデン軍右翼の2個連隊を襲った——。</p>
     <p><strong>戦術級</strong>：本作は1ヘックス＝1中隊（50m）の中隊級ゲームです。ロシア軍は湿地を渡り終えて奇襲の位置に就いており、霧が晴れる前にロース隊を切り離して叩かなければなりません。スウェーデン軍は孤立した前衛を守り抜き、本営からの増援が着くまで時間を稼ぎます。地図は史実の方位どおり北を上にして表示し、画面の上が北（ドブロエ、ロシア軍の宿営と退路）です。</p>
     <p><strong>目的</strong>：ロシア軍はロース隊にできるだけ大きな損害を与え、本軍との会戦になる前に湿地を渡ってドブロエへ帰る。スウェーデン軍は前衛を救援して戦場を確保し、湿地の南に取り残されたロシア軍を捕虜にする。選んだ軍をあなたが、もう一方をAIが指揮します。</p>
