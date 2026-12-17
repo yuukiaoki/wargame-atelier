@@ -254,7 +254,7 @@ const SCENARIO = {
   id: "holowczyn-1708-tactical",
   title: "ホロフチン 1708・戦術級",
   subtitle: "1708年7月3日 — 雨中の夜明け、ヴァビチ川の強襲渡河",
-  version: "0.12",
+  version: "0.13",
   foeSide: "russia",
   topSide: "russia",
   rows: 30, cols: 30,
