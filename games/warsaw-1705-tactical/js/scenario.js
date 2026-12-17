@@ -172,7 +172,7 @@ const SCENARIO = {
   id: "warsaw-1705-tactical",
   title: "ワルシャワ 1705・戦術級",
   subtitle: "1705年7月21日 — ラコヴィエツとオドラニ、二段構えの騎兵戦",
-  version: "0.12",
+  version: "0.13",
   foeSide: "allied",
   topSide: "allied",
   rows: 30, cols: 30,
