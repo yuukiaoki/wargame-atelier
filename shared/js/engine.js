@@ -2576,15 +2576,26 @@ function sfx(name, arg) {
     if (typeof Snd !== "undefined" && Snd && typeof Snd[name] === "function") Snd[name](arg);
   } catch (e) { /* 音響の失敗は無視する */ }
 }
+// 戦闘演出（煙・閃光・踏み込み等の見た目）の有効フラグ。音は Snd 側の
+// オン／オフと音量に従うので、ここでは見た目だけを止める。作品側で最初から
+// 止めたいときは SCENARIO.combatFx = false、実行中に切り替えたいときは
+// window.setCombatFxEnabled(false) を使う。
+let combatFxEnabled = !(typeof SCENARIO !== "undefined" && SCENARIO && SCENARIO.combatFx === false);
+window.setCombatFxEnabled = function (v) { combatFxEnabled = !!v; };
+window.combatFxEnabled = function () { return combatFxEnabled; };
 // 戦闘演出の登録。音は攻撃の種類で振り分ける: 砲撃=大砲（cannon）、歩兵白兵=斉射＋歓声、
 // 騎兵=いななき＋雄叫び（戦列版と同じ割り当て）。
 // 0.117 ではアニメーションも登録する: 砲撃=砲口と着弾点の煙＋画面の微振動、
 // 白兵=攻撃ユニットの踏み込み＋接触点の閃光、銃撃=前面の煙の列＋着弾の小煙。
+// 2026-12-29 強化: 銃撃の煙を密な煙幕＋残煙の層に増やし、銃口の閃光を追加。
+// 砲撃の煙も増量。煙の描画は単色円から柔らかいスプライトへ替えた。
 function fxCombat(defender, die, attacker, silent) {
   const { x, y } = dcenter(defender.col, defender.row);
   combatFx.push({ x, y, die, t0: performance.now() });
-  if (attacker && attacker.type === "art") fxArtillery(attacker, defender);
-  else if (attacker) fxMelee(attacker, defender);
+  if (combatFxEnabled) {
+    if (attacker && attacker.type === "art") fxArtillery(attacker, defender);
+    else if (attacker) fxMelee(attacker, defender);
+  }
   if (silent) return;
   if (!attacker) sfx("combat");
   else if (attacker.type === "art") sfx("cannon");
@@ -2595,7 +2606,7 @@ function fxCombat(defender, die, attacker, silent) {
 function fxFire(attacker, defender, die) {
   const { x, y } = dcenter(defender.col, defender.row);
   combatFx.push({ x, y, die, t0: performance.now() });
-  if (attacker) fxMusket(attacker, defender);
+  if (attacker && combatFxEnabled) fxMusket(attacker, defender);
   sfx("volley");
 }
 
@@ -2603,13 +2614,14 @@ function fxFire(attacker, defender, die) {
 // 煙のパーティクルは控えめな数にし、上限を超えたら古いものから落とす
 // （AI の連続行動でも描画が詰まらないように）。
 const smokeFx = [];
+const flashFx = [];   // 銃口・砲口の閃光
 const clashFx = [];   // 白兵の接触点の小さな閃光
 const floatFx = [];   // 浮かぶ損害数・「乱れ」・「壊滅」
 const lungeFx = new Map();   // ユニットID → 踏み込み {dx, dy, t0}
 const wobbleFx = new Map();  // ユニットID → 混乱の震えを開始した時刻
 let shakeT0 = -1e9, shakeAmp = 0;
 let bnGlowSelId = null, bnGlowT0 = 0;  // 大隊ハイライトの「咲く」入りの起点（選択中ユニットのIDと選択時刻）
-const SMOKE_MAX = 110, FLOAT_MAX = 14;
+const SMOKE_MAX = 300, FLOAT_MAX = 14, FLASH_MAX = 24;
 // 風の向き（表示座標）。粉雪・吹雪と同じで、既定表示では画面上（東）へ、
 // 反転時は画面下へ流れる。煙はこの風下へ流す。
 function windVec() { return flipped ? { x: -9, y: 24 } : { x: 9, y: -24 }; }
@@ -2623,21 +2635,32 @@ function spawnSmoke(x, y, o) {
       vx: (o.vx || 0) + w.x * wind + (GameRNG.fx() - 0.5) * 6,
       vy: (o.vy || 0) + w.y * wind + (GameRNG.fx() - 0.5) * 6,
       r0: o.r0, r1: o.r1, t0: performance.now() + GameRNG.fx() * 60,
-      dur: o.dur, shade: o.shade, alpha: o.alpha
+      dur: o.dur, shade: o.shade, alpha: o.alpha,
+      rot: GameRNG.fx() * Math.PI * 2, vr: (GameRNG.fx() - 0.5) * 0.9,
+      spr: GameRNG.fxInt(3)
     });
   }
 }
-// 砲撃: 砲口の白灰色の煙＋着弾点の煙・土煙＋画面の微振動
+// 銃口・砲口の閃光（短命。煙の下に敷く）
+function spawnFlash(x, y, r) {
+  if (flashFx.length >= FLASH_MAX) flashFx.shift();
+  flashFx.push({ x, y, r, t0: performance.now() });
+}
+// 砲撃: 砲口の閃光と大きな白灰色の煙（＋長く残る残煙）＋着弾点の煙・土煙＋画面の微振動
 function fxArtillery(attacker, defender) {
   const a = dcenter(attacker.col, attacker.row);
   const d = dcenter(defender.col, defender.row);
   const dx = d.x - a.x, dy = d.y - a.y, len = Math.hypot(dx, dy) || 1;
   const ux = dx / len, uy = dy / len;
-  spawnSmoke(a.x + ux * HEX_SIZE * 0.55, a.y + uy * HEX_SIZE * 0.55,
-    { n: 6, shade: "smoke", r0: 3, r1: 13, dur: 620, vx: ux * 12, vy: uy * 12, spread: 5, alpha: 0.5 });
-  spawnSmoke(d.x, d.y, { n: 3, shade: "dirt", r0: 2.5, r1: 11, dur: 560, spread: 7, alpha: 0.45 });
-  spawnSmoke(d.x, d.y, { n: 2, shade: "smoke", r0: 2.5, r1: 10, dur: 560, spread: 7, alpha: 0.4 });
-  shakeT0 = performance.now(); shakeAmp = 3.2;
+  const mx = a.x + ux * HEX_SIZE * 0.55, my = a.y + uy * HEX_SIZE * 0.55;
+  spawnFlash(mx, my, 16);
+  spawnSmoke(mx, my,
+    { n: 9, shade: "smoke", r0: 4, r1: 21, dur: 1150, vx: ux * 14, vy: uy * 14, spread: 6, alpha: 0.6 });
+  spawnSmoke(mx, my,
+    { n: 3, shade: "smoke", r0: 5, r1: 27, dur: 2100, vx: ux * 6, vy: uy * 6, spread: 8, alpha: 0.34 });
+  spawnSmoke(d.x, d.y, { n: 6, shade: "dirt", r0: 3.5, r1: 17, dur: 950, spread: 9, alpha: 0.55 });
+  spawnSmoke(d.x, d.y, { n: 5, shade: "smoke", r0: 3.5, r1: 16, dur: 1250, spread: 9, alpha: 0.48 });
+  shakeT0 = performance.now(); shakeAmp = 4.2;
 }
 // 白兵: 攻撃ユニットの踏み込みと、接触点の小さな閃光
 function fxMelee(attacker, defender) {
@@ -2648,19 +2671,27 @@ function fxMelee(attacker, defender) {
   if (clashFx.length >= 10) clashFx.shift();
   clashFx.push({ x: (a.x + d.x) / 2, y: (a.y + d.y) / 2, t0: performance.now() });
 }
-// 銃撃: 射撃ユニットの前面に小さな煙の列、着弾側に小さな煙
+// 銃撃: 射撃ユニットの前面に銃口の閃光と密な白煙の列（斉射の煙幕）、
+// その背後に長く残って風に流れる残煙の層、着弾側に小さな煙と土煙
 function fxMusket(attacker, defender) {
   const a = dcenter(attacker.col, attacker.row);
   const axis = -Math.PI / 3 * attacker.face - Math.PI / 6 + (flipped ? Math.PI : 0);
   const fxv = Math.cos(axis), fyv = Math.sin(axis);
   const pxv = -fyv, pyv = fxv;
-  for (let i = 0; i < 5; i++) {
-    const off = (i - 2) * (BAR_LEN / 5);
-    spawnSmoke(a.x + fxv * HEX_SIZE * 0.5 + pxv * off, a.y + fyv * HEX_SIZE * 0.5 + pyv * off,
-      { n: 1, shade: "smoke", r0: 1.8, r1: 7, dur: 430, vx: fxv * 10, vy: fyv * 10, spread: 2, alpha: 0.42, wind: 0.6 });
+  for (let i = 0; i < 11; i++) {
+    const off = (i - 5) * (BAR_LEN / 6.5);
+    const sx = a.x + fxv * HEX_SIZE * 0.5 + pxv * off, sy = a.y + fyv * HEX_SIZE * 0.5 + pyv * off;
+    if (i % 3 === 0) spawnFlash(sx, sy, 9);
+    spawnSmoke(sx, sy,
+      { n: 1, shade: "smoke", r0: 3.2, r1: 16 + GameRNG.fx() * 5, dur: 1500 + GameRNG.fx() * 500, vx: fxv * 11, vy: fyv * 11, spread: 2.5, alpha: 0.55, wind: 0.8 });
+    if (i % 2 === 0) {
+      spawnSmoke(sx, sy,
+        { n: 1, shade: "smoke", r0: 4.5, r1: 23, dur: 2300 + GameRNG.fx() * 600, vx: fxv * 5, vy: fyv * 5, spread: 3.5, alpha: 0.32, wind: 1 });
+    }
   }
   const d = dcenter(defender.col, defender.row);
-  spawnSmoke(d.x, d.y, { n: 2, shade: "smoke", r0: 1.5, r1: 5.5, dur: 350, spread: 6, alpha: 0.35, wind: 0.4 });
+  spawnSmoke(d.x, d.y, { n: 3, shade: "smoke", r0: 2.2, r1: 8, dur: 600, spread: 7, alpha: 0.4, wind: 0.5 });
+  spawnSmoke(d.x, d.y, { n: 2, shade: "dirt", r0: 2, r1: 7.5, dur: 650, spread: 7, alpha: 0.38, wind: 0.4 });
 }
 // 浮かぶ文字（損害数・「乱れ」・「壊滅」）
 function fxFloat(unit, text, color) {
@@ -2674,16 +2705,69 @@ function fxDamage(unit, loss) {
 }
 // 混乱の震え（バーが少し傾いて震える。drawUnit 側で角度に変える）
 function fxWobble(unit) { wobbleFx.set(unit.id, performance.now()); }
+// 煙の塊スプライト（初回だけ生成して使い回す）。柔らかい円を重ねて
+// 不規則な輪郭にし、単色円よりも煙らしく見せる。色味は2種（白煙・土煙）、
+// 形のばらつき用に3枚ずつ用意し、粒ごとに回転も変える。
+let smokeSprites = null;
+function getSmokeSprites() {
+  if (smokeSprites) return smokeSprites;
+  const mk = (rgb, cores) => {
+    const out = [];
+    for (let v = 0; v < 3; v++) {
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 128;
+      const g = cv.getContext("2d");
+      const blobs = [[64, 64, 42], [40, 52, 27], [88, 54, 28], [52, 84, 26], [78, 82, 25], [64, 40, 25]];
+      for (let i = 0; i < blobs.length; i++) {
+        const bx = blobs[i][0] + (v - 1) * 3 * (i % 2 ? 1 : -1), by = blobs[i][1] + (v - 1) * 2, br = blobs[i][2];
+        const grad = g.createRadialGradient(bx, by, 0, bx, by, br);
+        grad.addColorStop(0, `rgba(${rgb},${cores[v]})`);
+        grad.addColorStop(1, `rgba(${rgb},0)`);
+        g.fillStyle = grad;
+        g.fillRect(bx - br, by - br, br * 2, br * 2);
+      }
+      out.push(cv);
+    }
+    return out;
+  };
+  smokeSprites = {
+    smoke: mk("233,231,225", [0.8, 0.72, 0.66]),
+    dirt: mk("146,124,96", [0.75, 0.68, 0.62])
+  };
+  return smokeSprites;
+}
 function drawSmokeFx(ctx, now) {
+  const sprites = getSmokeSprites();
   for (const p of smokeFx) {
     const age = now - p.t0;
     if (age < 0 || age > p.dur) continue;
     const t = age / p.dur, sec = age / 1000;
-    const r = p.r0 + (p.r1 - p.r0) * t;
-    const a = p.alpha * (1 - t) * Math.min(1, t * 7);
+    const grow = 1 - (1 - t) * (1 - t); // 立ち上がりは速く、膨らみは次第に緩やかに
+    const r = p.r0 + (p.r1 - p.r0) * grow;
+    const a = p.alpha * Math.pow(1 - t, 1.15) * Math.min(1, t * 9);
+    if (a <= 0.003) continue;
+    const img = (p.shade === "dirt" ? sprites.dirt : sprites.smoke)[p.spr % 3];
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(p.x + p.vx * sec, p.y + p.vy * sec);
+    ctx.rotate(p.rot + p.vr * sec);
+    ctx.drawImage(img, -r, -r, r * 2, r * 2);
+    ctx.restore();
+  }
+}
+function drawFlashFx(ctx, now) {
+  for (const f of flashFx) {
+    const age = now - f.t0;
+    if (age < 0 || age > 110) continue;
+    const t = age / 110;
+    const r = f.r * (0.7 + t * 0.7);
+    const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+    grad.addColorStop(0, `rgba(255,246,200,${0.85 * (1 - t)})`);
+    grad.addColorStop(0.45, `rgba(255,196,92,${0.5 * (1 - t)})`);
+    grad.addColorStop(1, "rgba(255,160,60,0)");
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(p.x + p.vx * sec, p.y + p.vy * sec, r, 0, Math.PI * 2);
-    ctx.fillStyle = p.shade === "dirt" ? `rgba(146,124,96,${a})` : `rgba(233,231,225,${a})`;
+    ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -4094,6 +4178,7 @@ function draw(now) {
     drawUnit(ctx, u, now);
   }
   if (SCENARIO.smokeAt) drawFortressSmoke(ctx, now);
+  drawFlashFx(ctx, now);
   drawSmokeFx(ctx, now);
   drawCombatFx(ctx, now);
   drawClashFx(ctx, now);

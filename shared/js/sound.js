@@ -269,18 +269,29 @@
       noiseHit(t + 0.3, 0.55, "lowpass", 170, 0.5, 0.13); // 遠鳴りの尾
     } catch (e) {}
   }
-  // マスケット斉射：少しずらした複数発の破裂音＋低音の響き
+  // マスケット斉射：大隊規模の一斉射撃。第一波の破裂がほぼ同時に重なって
+  // 斉射の本体を作り、少し遅れてばらつく追い射ちが尾を引く。その下に
+  // 低音の胴鳴りと、煙のように長く残る残響を敷く（2026-12-29 増強）。
   function volley() {
     try {
       if (!ready()) return;
       var t = ctx.currentTime;
-      for (var i = 0; i < 9; i++) {
-        var tt = t + GameRNG.fx() * 0.16 + i * 0.028;
-        noiseHit(tt, 0.09, "highpass", 2400, 0.7, 0.13 + GameRNG.fx() * 0.05); // 破裂
-        noiseHit(tt, 0.16, "bandpass", 900, 0.8, 0.10); // 銃身の響き
+      var i, tt;
+      // 第一波：ほぼ同時の破裂（斉射の本体）
+      for (i = 0; i < 14; i++) {
+        tt = t + GameRNG.fx() * 0.09 + i * 0.012;
+        noiseHit(tt, 0.08, "highpass", 2300 + GameRNG.fx() * 500, 0.7, 0.13 + GameRNG.fx() * 0.04); // 破裂
+        noiseHit(tt, 0.15, "bandpass", 850 + GameRNG.fx() * 250, 0.8, 0.09); // 銃身の響き
       }
-      drum(t + 0.05, 0.34, 95); // 低音の反響
-      noiseHit(t + 0.1, 0.5, "lowpass", 320, 0.5, 0.10); // 煙のような残響
+      // 第二波：遅れてばらつく追い射ち（斉射の乱れ）
+      for (i = 0; i < 8; i++) {
+        tt = t + 0.13 + GameRNG.fx() * 0.3 + i * 0.03;
+        noiseHit(tt, 0.07, "highpass", 2500, 0.7, 0.07 + GameRNG.fx() * 0.03);
+        noiseHit(tt, 0.13, "bandpass", 950, 0.8, 0.05);
+      }
+      drum(t + 0.04, 0.5, 92); // 低音の胴鳴り
+      noiseHit(t + 0.08, 0.8, "lowpass", 300, 0.5, 0.13); // 煙のような残響
+      noiseHit(t + 0.5, 0.06, "highpass", 2800, 0.7, 0.05); // 最後に遅れた一発
     } catch (e) {}
   }
   // 馬のいななき：下降するピッチ＋ビブラート＋トレモロ（様式化した近似）
